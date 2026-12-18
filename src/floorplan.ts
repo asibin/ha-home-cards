@@ -134,7 +134,7 @@ class HcFloorplan extends LitElement {
   private load(m: Measure) {
     this.loading = m;
     const rooms = this.byArea();
-    const ids = [...new Set(this.plan.floors.flatMap((f) => f.rooms.map((p) => this.sensor(rooms.get(p.area), m))).filter((x): x is string => !!x))];
+    const ids = [...new Set(this.plan.floors.flatMap((f) => f.rooms.map((p) => this.sensor(rooms.get(p.climate ?? p.area), m))).filter((x): x is string => !!x))];
     history(this.hass, ids, HOURS).then((res) => {
       this.loading = undefined;
       if (this._measure !== m) return;
@@ -174,7 +174,7 @@ class HcFloorplan extends LitElement {
     const on = (id?: string) => live && !!id && this.hass.states[id]?.state === "on";
     const cells = f.rooms.map((p) => {
       const r = rooms.get(p.area);
-      const v = this.value(r);
+      const v = this.value(rooms.get(p.climate ?? p.area));
       const fill = v !== null ? classColor(classify(v, this._measure), this._measure) : `url(#nodata-${i})`;
       return { p, r, v, fill };
     });
@@ -322,7 +322,7 @@ class HcFloorplan extends LitElement {
       f.rooms
         .map((p) => {
           const r = rooms.get(p.area);
-          const v = fmt(this.value(r), this._measure);
+          const v = fmt(this.value(rooms.get(p.climate ?? p.area)), this._measure);
           return r && v ? `${r.name} ${v}` : "";
         })
         .filter(Boolean),

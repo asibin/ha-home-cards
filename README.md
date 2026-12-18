@@ -91,6 +91,7 @@ home_cards:
             points: [[0, 430], [320, 430], [320, 800], [0, 800]]
             label: [160, 530]            # optional, defaults to the middle of the room
           - area: hallway
+            climate: living_room         # optional: no sensor here, colour it by the living room's
             points: [[340, 430], [530, 430], [530, 800], [340, 800]]
         outdoor:                         # terraces and loggias, drawn as decking
           - points: [[-100, 40], [-30, 40], [-30, 380], [-100, 380]]

@@ -13,6 +13,8 @@ export interface PlanRoom {
   label?: Point;
   /** Floor texture under the colour. Default wood. */
   material?: Material;
+  /** Area whose temperature and humidity colour this room, for a sensor that covers two rooms. Default `area`. */
+  climate?: string;
 }
 
 /** Terrace, balcony or loggia: drawn as decking, not coloured. */
@@ -235,7 +237,7 @@ export function boundaries(m: PlanMeasure): number[] {
 /** Every entity the plan shows, for shouldUpdate. */
 export function planWatched(plan: PlanConfig | undefined, rooms: RoomConfig[]): string[] {
   if (!plan) return [];
-  const areas = new Set(plan.floors.flatMap((f) => f.rooms.map((r) => r.area)));
+  const areas = new Set(plan.floors.flatMap((f) => f.rooms.flatMap((r) => [r.area, r.climate ?? r.area])));
   return [
     ...plan.floors.flatMap((f) => [...(f.doors ?? []), ...(f.windows ?? [])].map((o) => o.entity).filter((e): e is string => !!e)),
     ...rooms.filter((r) => areas.has(r.area)).flatMap((r) => [...list(r.temperature), ...list(r.humidity), ...(r.lights ?? []), ...(r.climate ?? []), ...(r.openings ?? [])]),

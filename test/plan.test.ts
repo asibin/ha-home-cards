@@ -82,3 +82,9 @@ test("planWatched lists sensors, lights, AC and openings of rooms on the plan", 
   assert.deepEqual(planWatched(plan, rooms), ["binary_sensor.d", "binary_sensor.w", "sensor.t", "light.a", "climate.a"]);
   assert.deepEqual(planWatched(undefined, rooms), []);
 });
+
+test("planWatched follows a room that borrows another area's sensor", () => {
+  const plan: PlanConfig = { floors: [{ rooms: [{ area: "dining", climate: "b", points: [] }] }] };
+  const rooms = [{ area: "dining", lights: ["light.d"] }, { area: "b", temperature: "sensor.b" }];
+  assert.deepEqual(planWatched(plan, rooms), ["light.d", "sensor.b"]);
+});
