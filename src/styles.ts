@@ -227,6 +227,25 @@ export const shared = css`
   .c-green { --c: var(--hc-green); }
   .c-purple { --c: var(--hc-purple); }
   .c-indigo { --c: var(--hc-indigo); }
+  /* Segmented control */
+  .seg {
+    display: inline-flex;
+    padding: 2px;
+    border-radius: 9px;
+    background: var(--hc-fill);
+  }
+  .seg button {
+    padding: 6px 14px;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--hc-text-2);
+  }
+  .seg .sel {
+    background: var(--hc-tile-on);
+    color: var(--hc-tile-on-text);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+  }
 `;
 
 /** Styles for sheet bodies (rendered inside hc-sheet's shadow root). */

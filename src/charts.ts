@@ -14,6 +14,20 @@ export const MEASURE: Record<Measure, { label: string; color: string; unit: stri
   humidity: { label: "Humidity", color: "var(--hc-blue)", unit: "%", digits: 0, comfort: [40, 60] },
 };
 
+/** The Temperature / Humidity choice, shared so the plan and the room charts switch together. */
+const measureListeners = new Set<(m: Measure) => void>();
+export const climateMeasure = {
+  value: "temperature" as Measure,
+  set(m: Measure) {
+    this.value = m;
+    measureListeners.forEach((f) => f(m));
+  },
+  on(f: (m: Measure) => void): () => void {
+    measureListeners.add(f);
+    return () => measureListeners.delete(f);
+  },
+};
+
 const fmt = (v: number | null | undefined, m: Measure) => (v === null || v === undefined ? "–" : `${v.toFixed(MEASURE[m].digits)}${MEASURE[m].unit}`);
 
 /** Index of the bucket under the pointer, from an element's box. */
@@ -235,6 +249,7 @@ class HcClimateOverview extends LitElement {
     hass: { attribute: false },
     rooms: { attribute: false },
     open: { attribute: false },
+    toggle: { attribute: false },
     _measure: { state: true },
     _rows: { state: true },
     _scrub: { state: true },
@@ -242,15 +257,33 @@ class HcClimateOverview extends LitElement {
   declare hass: Hass;
   declare rooms: RoomConfig[];
   declare open: (r: RoomConfig) => void;
+  /** False hides the Temperature / Humidity switch when another one on the page drives it. */
+  declare toggle: boolean;
   declare _measure: Measure;
   declare _rows?: { measure: Measure; rows: Row[]; start: number; end: number };
   declare _scrub?: number;
   private loading?: Measure;
   private downX = 0;
+  private off?: () => void;
 
   constructor() {
     super();
-    this._measure = "temperature";
+    this._measure = climateMeasure.value;
+    this.toggle = true;
+  }
+
+  connectedCallback() {
+    super.connectedCallback();
+    this._measure = climateMeasure.value;
+    this.off = climateMeasure.on((m) => {
+      this._scrub = undefined;
+      this._measure = m;
+    });
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this.off?.();
   }
 
   private ids(m: Measure): (string | undefined)[] {
@@ -290,8 +323,7 @@ class HcClimateOverview extends LitElement {
 
   private setMeasure(m: Measure) {
     haptic("selection");
-    this._scrub = undefined;
-    this._measure = m;
+    climateMeasure.set(m);
   }
 
   render() {
@@ -301,13 +333,15 @@ class HcClimateOverview extends LitElement {
     const when = this._scrub !== undefined && data ? formatTime(this.hass, bucketTime(this._scrub, data.start, data.end)) : "Now";
     return html`
       <div class="bar">
-        <div class="seg" role="tablist">
-          ${(["temperature", "humidity"] as Measure[]).map(
-            (x) => html`<button role="tab" aria-selected=${x === this._measure ? "true" : "false"} class=${x === this._measure ? "sel" : ""} @click=${() => this.setMeasure(x)}>
-              ${MEASURE[x].label}
-            </button>`,
-          )}
-        </div>
+        ${this.toggle
+          ? html`<div class="seg" role="tablist">
+              ${(["temperature", "humidity"] as Measure[]).map(
+                (x) => html`<button role="tab" aria-selected=${x === this._measure ? "true" : "false"} class=${x === this._measure ? "sel" : ""} @click=${() => this.setMeasure(x)}>
+                  ${MEASURE[x].label}
+                </button>`,
+              )}
+            </div>`
+          : html`<span class="when">${m.label}, last 24 h</span>`}
         <span class="when">${when}</span>
       </div>
       <div class="card ${data ? "" : "loading"}">
@@ -362,24 +396,6 @@ class HcClimateOverview extends LitElement {
         align-items: center;
         justify-content: space-between;
         margin: 8px 0 10px;
-      }
-      .seg {
-        display: inline-flex;
-        padding: 2px;
-        border-radius: 9px;
-        background: var(--hc-fill);
-      }
-      .seg button {
-        padding: 6px 14px;
-        border-radius: 7px;
-        font-size: 13px;
-        font-weight: 600;
-        color: var(--hc-text-2);
-      }
-      .seg .sel {
-        background: var(--hc-tile-on);
-        color: var(--hc-tile-on-text);
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
       }
       .when {
         font-size: 13px;

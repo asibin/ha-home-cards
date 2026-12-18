@@ -11,6 +11,7 @@ function mediaItem(hass: Hass, room: RoomConfig, id: string, label: string) {
   return html`<hc-media .hass=${hass} .entity=${id} .label=${label}></hc-media>`;
 }
 import { list, normalizeRoom, roomLine, roomStatus, shortName, summarize, type RoomConfig } from "./model.ts";
+import { planWatched, type PlanConfig } from "./plan.ts";
 import type { SheetContent } from "./sheet.ts";
 
 /** Display names from `home_cards.names`, set by the cards. */
@@ -177,16 +178,17 @@ export function lightsSheet(rooms: RoomConfig[]): SheetContent {
   };
 }
 
-export function climateSheet(rooms: RoomConfig[], openRoom: (r: RoomConfig) => void): SheetContent {
+export function climateSheet(rooms: RoomConfig[], openRoom: (r: RoomConfig) => void, plan?: PlanConfig): SheetContent {
   return {
     key: "climate",
     title: "Climate",
     icon: "mdi:thermometer",
-    watched: () => rooms.flatMap((r) => [...list(r.temperature), ...list(r.humidity), ...(r.climate ?? [])]),
+    watched: () => [...rooms.flatMap((r) => [...list(r.temperature), ...list(r.humidity), ...(r.climate ?? [])]), ...planWatched(plan, rooms)],
     render: (hass) => {
       const acs = rooms.flatMap((r) => (r.climate ?? []).filter((id) => hass.states[id]).map((id) => ({ r, id })));
       const withData = rooms.filter((r) => list(r.temperature).length || list(r.humidity).length);
-      return html`<hc-climate-overview .hass=${hass} .rooms=${withData} .open=${openRoom}></hc-climate-overview>
+      return html`${plan?.floors?.length ? html`<hc-floorplan .hass=${hass} .plan=${plan} .rooms=${rooms} .open=${openRoom}></hc-floorplan>${title("By room")}` : nothing}
+        <hc-climate-overview .hass=${hass} .rooms=${withData} .open=${openRoom} .toggle=${!plan?.floors?.length}></hc-climate-overview>
         ${acs.length
           ? html`${title("Air conditioning")}
             <div class="stack">${acs.map(({ r, id }) => html`<hc-climate .hass=${hass} .entity=${id} .sensor=${r.temperature} .label=${r.name}></hc-climate>`)}</div>`

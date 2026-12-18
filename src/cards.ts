@@ -465,7 +465,7 @@ class HomeSummary extends HcCard {
         title: "Climate",
         value: s.climateOn.length ? `${temp} · ${climateLabel(this.hass.states[s.climateOn[0]])}` : temp,
         active: s.climateOn.length > 0,
-        open: () => sheets.open(climateSheet(rooms, sheetFor)),
+        open: () => sheets.open(climateSheet(rooms, sheetFor, this.home.plan)),
       },
       {
         key: "lights",
@@ -1052,4 +1052,5 @@ customElements.define("home-rooms", HomeRooms);
   { type: "home-alerts", name: "Home: alerts", description: "Leaks, running appliances, low batteries, offline sensors" },
   { type: "home-actions", name: "Home: actions", description: "Scene and script buttons" },
   { type: "home-rooms", name: "Home: rooms", description: "Room tiles that open a room sheet" },
+  { type: "home-floorplan", name: "Home: floor plan", description: "Rooms coloured by temperature or humidity, with lights, AC and open windows" },
 );

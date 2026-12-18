@@ -2,6 +2,7 @@ import "./controls.ts";
 import "./charts.ts";
 import "./cards.ts";
 import "./remote.ts";
+import "./floorplan.ts";
 
 declare const __VERSION__: string;
 const VERSION = __VERSION__;

@@ -9,9 +9,10 @@ Apple Home-style cards for a Home Assistant overview dashboard: a greeting heade
 | `custom:home-alerts` | Water leaks, running appliances with progress and finish time, flags you can dismiss. Low batteries and offline sensors shrink to small pills |
 | `custom:home-actions` | Scene and script buttons, with an optional "tap again to run" confirmation |
 | `custom:home-rooms` | Room tiles grouped by floor: temperature, humidity, what's on. The bulb toggles the room's lights, the tile opens the room sheet |
+| `custom:home-floorplan` | Your floor plan with each room coloured by temperature or humidity, lights, running AC and open windows on top, and a slider that replays the last 24 hours. Tap a room to open it |
 | `custom:home-remote` | Apple TV Remote-style pad for an Android TV `remote` entity |
 
-The Climate sheet compares every room's last 24 hours on one shared scale (temperature or humidity, with a comfort band; drag across to look back), and each air conditioner shows the room's temperature, its target and when it ran. Room sheets get temperature and humidity tiles with a 24-hour trend.
+The Climate sheet compares every room's last 24 hours on one shared scale (temperature or humidity, with a comfort band; drag across to look back), and each air conditioner shows the room's temperature, its target and when it ran. Room sheets get temperature and humidity tiles with a 24-hour trend. With a `plan`, the Climate sheet opens with the floor plan.
 
 The room sheet is a bottom sheet on phones (drag down to close) and a side panel on wide screens. It has scene chips, light tiles (tap to toggle, drag sideways to set brightness, long-press for details), air conditioners, media players with volume, doors and windows, sensor groups, and any other Home Assistant cards you want to embed.
 
@@ -77,6 +78,25 @@ home_cards:
           cards:
             - { type: custom:home-remote, entity: remote.lr_shield }
 
+  plan:                              # optional: draw your floors, in centimetres
+    wall: 22                         # wall thickness
+    floors:
+      - name: Downstairs
+        rooms:
+          - area: living_room
+            points: [[0, 0], [530, 0], [530, 410], [0, 410]]
+          - area: kitchen
+            points: [[0, 430], [320, 430], [320, 635], [0, 635]]
+            label: [160, 530]          # optional, defaults to the middle of the room
+          - area: hallway
+            points: [[340, 430], [530, 430], [530, 800], [340, 800]]
+            stairs: [440, 450, 520, 780]   # drawn with treads
+        outdoor:                       # terraces (hatched); kind: shaft for a closed void
+          - points: [[-90, 40], [-22, 40], [-22, 380], [-90, 380]]
+        openings:                      # a wall segment that turns orange while the sensor is on
+          - entity: binary_sensor.lr_window
+            line: [-11, 150, -11, 300]
+
 views:
   - title: Home
     type: sections
@@ -89,8 +109,12 @@ views:
           - type: custom:home-summary
           - type: custom:home-alerts
           - type: custom:home-actions
+          - type: custom:home-floorplan   # max_height: 520 (px)
+            visibility: [{ condition: screen, media_query: "(min-width: 768px)" }]
           - type: custom:home-rooms
 ```
+
+Rooms are filled on a diverging scale: neutral inside the comfort band (20–24°, 40–60%), then three steps each side (1.5° or 5% wide), blue for cold or humid and orange for hot or dry. Rooms without a sensor are dotted.
 
 Embedded cards in `extras` are built without Home Assistant's `visibility` wrapper; use a `conditional` card to show one only sometimes.
 

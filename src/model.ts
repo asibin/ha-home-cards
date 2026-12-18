@@ -1,5 +1,6 @@
 // Pure state logic: no DOM, no Lit. Unit tested in test/model.test.ts.
 import type { ActionConfig, HassEntity } from "./ha.ts";
+import type { PlanConfig } from "./plan.ts";
 
 export type States = Record<string, HassEntity>;
 const UNAVAILABLE = new Set(["unavailable", "unknown"]);
@@ -92,6 +93,8 @@ export interface HomeConfig {
   floors?: { id: string; name?: string }[];
   /** Display names by entity id, used everywhere the entity is shown. */
   names?: Record<string, string>;
+  /** Floor plan geometry for home-floorplan and the Climate sheet. */
+  plan?: PlanConfig;
   rooms: RoomConfig[];
 }
 
