@@ -51,6 +51,10 @@ export interface PlanStairs {
   above?: boolean;
   /** Draw the walking line with an arrow. Default true unless `above`. */
   arrow?: boolean;
+  /** Turning steps: tread edges fan out from `pivot` (the inside corner of the turn) to each point in `to`. */
+  winders?: { pivot: Point; to: Point[] };
+  /** Walking line as a polyline, bottom to top, when the flight turns. */
+  walk?: Point[];
 }
 
 export interface PlanFloor {
@@ -144,8 +148,9 @@ export function windowRect(w: PlanWindow, wall: number): Point[] {
   return [add([x1, y1], n), add([x2, y2], n), sub([x2, y2], n), sub([x1, y1], n)];
 }
 
-/** Stair treads across the direction of travel, every `step` units. */
+/** Stair treads across the direction of travel, every `step` units; winders fan from their pivot. */
 export function treads(s: PlanStairs, step = 25): Rect[] {
+  if (s.winders) return s.winders.to.map(([x, y]) => [s.winders!.pivot[0], s.winders!.pivot[1], x, y]);
   const [x0, y0, x1, y1] = s.rect;
   const out: Rect[] = [];
   const vertical = (s.up ?? "s") === "n" || (s.up ?? "s") === "s";
@@ -154,7 +159,16 @@ export function treads(s: PlanStairs, step = 25): Rect[] {
   return out;
 }
 
-/** Walking line through the middle of the flight, bottom to top. */
+/** Walking line, bottom to top: the configured polyline, or through the middle of the flight. */
+export function walkPoints(s: PlanStairs): Point[] {
+  if (s.walk?.length) return s.walk;
+  const [x1, y1, x2, y2] = walkLine(s);
+  return [
+    [x1, y1],
+    [x2, y2],
+  ];
+}
+
 export function walkLine(s: PlanStairs): Rect {
   const [x0, y0, x1, y1] = s.rect;
   const cx = (x0 + x1) / 2;

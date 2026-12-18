@@ -101,6 +101,8 @@ home_cards:
         passages: [[320, 600, 340, 700]] # openings without a door
         stairs:
           - { rect: [440, 450, 520, 780], up: s }       # add above: true for a flight overhead
+          # A turning flight: tread edges fan from the inside corner, the walking line follows the turn.
+          # - { rect: [...], winders: { pivot: [x, y], to: [[x, y], ...] }, walk: [[x, y], ...] }
 
 views:
   - title: Home

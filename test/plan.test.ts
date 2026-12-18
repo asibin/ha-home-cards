@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { area, bbox, boundaries, classColor, classify, doorGap, doorPaths, floorBox, isCompact, labelPoint, planWatched, treads, walkLine, windowRect, type PlanConfig } from "../src/plan.ts";
+import { area, bbox, boundaries, classColor, classify, doorGap, doorPaths, floorBox, isCompact, labelPoint, planWatched, treads, walkLine, walkPoints, windowRect, type PlanConfig } from "../src/plan.ts";
 
 test("classify: comfort band is neutral, three classes each side", () => {
   assert.equal(classify(22, "temperature"), 0);
@@ -52,6 +52,10 @@ test("stairs: treads cross the direction of travel, walking line runs bottom to 
   assert.deepEqual(treads({ rect: [0, 0, 100, 60], up: "e" }, 50), [[50, 0, 50, 60]]);
   assert.deepEqual(walkLine({ rect: [0, 0, 100, 200] }), [50, 0, 50, 200]);
   assert.deepEqual(walkLine({ rect: [0, 0, 100, 200], up: "n" }), [50, 200, 50, 0]);
+  assert.deepEqual(walkPoints({ rect: [0, 0, 100, 200] }), [[50, 0], [50, 200]]);
+  const turn = { rect: [0, 0, 100, 100] as [number, number, number, number], winders: { pivot: [0, 100] as [number, number], to: [[0, 0], [100, 0]] as [number, number][] }, walk: [[0, 50], [60, 50], [60, 100]] as [number, number][] };
+  assert.deepEqual(treads(turn), [[0, 100, 0, 0], [0, 100, 100, 0]]);
+  assert.deepEqual(walkPoints(turn), turn.walk);
 });
 
 test("doors: wall cut away from the swing, quarter arc from open to closed", () => {

@@ -19,7 +19,7 @@ import {
   doorGap,
   doorPaths,
   rectPoints,
-  walkLine,
+  walkPoints,
   windowRect,
   type PlanConfig,
   type PlanFloor,
@@ -232,11 +232,11 @@ class HcFloorplan extends LitElement {
             .map((p) => svg`<polygon class="material" points=${polygon(p.points)} style="fill:url(#${p.material ?? "wood"}-${i})"></polygon>`)}
           ${(f.stairs ?? []).map((st) => {
             const [x0, y0, x1, y1] = st.rect;
-            const walk = walkLine(st);
+            const walk = walkPoints(st);
             return svg`<g class="stairs ${st.above ? "above" : ""}">
               <rect x=${x0} y=${y0} width=${x1 - x0} height=${y1 - y0}></rect>
               ${treads(st).map(([a, b2, c, d]) => svg`<line x1=${a} y1=${b2} x2=${c} y2=${d}></line>`)}
-              ${(st.arrow ?? !st.above) ? svg`<line class="walk" x1=${walk[0]} y1=${walk[1]} x2=${walk[2]} y2=${walk[3]} marker-end="url(#arrow-${i})"></line>` : nothing}
+              ${(st.arrow ?? !st.above) ? svg`<polyline class="walk" points=${polygon(walk)} marker-end="url(#arrow-${i})"></polyline>` : nothing}
             </g>`;
           })}
           ${outline ? svg`<polygon class="wall" points=${polygon(outline)} mask="url(#walls-${i})"></polygon>` : nothing}
@@ -522,7 +522,11 @@ class HcFloorplan extends LitElement {
         opacity: 0.7;
       }
       .stairs .walk {
+        fill: none;
+        stroke: var(--plan-line);
         stroke-width: 1.25px;
+        stroke-linejoin: round;
+        vector-effect: non-scaling-stroke;
       }
       .arrowhead {
         fill: none;
