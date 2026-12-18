@@ -340,6 +340,9 @@ export function climateLabel(s?: HassEntity): string {
 }
 
 class HcClimate extends EntityControl {
+  static properties = { ...EntityControl.properties, sensor: { attribute: false } };
+  /** Room temperature sensor(s) for the 24 h history strip. */
+  declare sensor?: string | string[];
   private timer?: ReturnType<typeof setTimeout>;
 
   private get target(): number | undefined {
@@ -418,6 +421,7 @@ class HcClimate extends EntityControl {
             </button>`,
           )}
         </div>
+        ${this.sensor ? html`<hc-ac-history .hass=${this.hass} .climate=${this.entity} .sensor=${this.sensor} .target=${on ? this.target : undefined}></hc-ac-history>` : nothing}
       </div>
     `;
   }

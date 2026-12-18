@@ -261,4 +261,10 @@ export const sheetStyles = css`
   .room-row {
     margin-top: 2px;
   }
+  .trends {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: var(--hc-gap);
+    margin-bottom: var(--hc-gap);
+  }
 `;

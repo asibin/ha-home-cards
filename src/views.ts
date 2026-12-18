@@ -84,6 +84,8 @@ export function roomSheet(room: RoomConfig): SheetContent {
       const media = normalizeRoom(room).media.filter((id) => hass.states[id]);
       const openings = (room.openings ?? []).filter((id) => hass.states[id]);
       const sensors = (room.sensors ?? []).filter((id) => hass.states[id]);
+      const hasTemp = list(room.temperature).some((id) => hass.states[id]);
+      const hasHum = list(room.humidity).some((id) => hass.states[id]);
       return html`
         ${scenes.length
           ? html`<div class="scroller" style="margin-top:6px">
@@ -94,9 +96,17 @@ export function roomSheet(room: RoomConfig): SheetContent {
           ? html`${title("Lights", lights.length > 1 ? lightsAction(hass, lights) : undefined)}
             ${grid(lights.map((id) => html`<hc-light .hass=${hass} .entity=${id} .label=${lbl(hass, id, room.name)}></hc-light>`))}`
           : nothing}
-        ${climate.length
+        ${climate.length || hasTemp || hasHum
           ? html`${title("Climate")}
-            <div class="stack">${climate.map((id) => html`<hc-climate .hass=${hass} .entity=${id} .label=${lbl(hass, id, room.name)}></hc-climate>`)}</div>`
+            ${hasTemp || hasHum
+              ? html`<div class="trends">
+                  ${hasTemp ? html`<hc-trend-tile .hass=${hass} .entity=${room.temperature} measure="temperature"></hc-trend-tile>` : nothing}
+                  ${hasHum ? html`<hc-trend-tile .hass=${hass} .entity=${room.humidity} measure="humidity"></hc-trend-tile>` : nothing}
+                </div>`
+              : nothing}
+            <div class="stack">
+              ${climate.map((id) => html`<hc-climate .hass=${hass} .entity=${id} .sensor=${room.temperature} .label=${lbl(hass, id, room.name)}></hc-climate>`)}
+            </div>`
           : nothing}
         ${media.length
           ? html`${title("Media")}
@@ -175,27 +185,12 @@ export function climateSheet(rooms: RoomConfig[], openRoom: (r: RoomConfig) => v
     watched: () => rooms.flatMap((r) => [...list(r.temperature), ...list(r.humidity), ...(r.climate ?? [])]),
     render: (hass) => {
       const acs = rooms.flatMap((r) => (r.climate ?? []).filter((id) => hass.states[id]).map((id) => ({ r, id })));
-      return html`${acs.length
+      const withData = rooms.filter((r) => list(r.temperature).length || list(r.humidity).length);
+      return html`<hc-climate-overview .hass=${hass} .rooms=${withData} .open=${openRoom}></hc-climate-overview>
+        ${acs.length
           ? html`${title("Air conditioning")}
-            <div class="stack">${acs.map(({ r, id }) => html`<hc-climate .hass=${hass} .entity=${id} .label=${r.name}></hc-climate>`)}</div>`
-          : nothing}
-        ${title("Rooms")}
-        <div class="grid">
-          ${rooms
-            .map((r) => ({ r, st: roomStatus(hass.states, r) }))
-            .filter(({ st }) => st.temperature !== undefined || st.humidity !== undefined)
-            .map(
-              ({ r, st }) => html`<button class="tile room-row" @click=${() => openRoom(r)}>
-                <div class="badge-icon"><ha-icon .icon=${r.icon}></ha-icon></div>
-                <div class="text">
-                  <div class="name">${r.name}</div>
-                  <div class="sub">
-                    ${st.temperature !== undefined ? `${st.temperature.toFixed(1)}°` : "–"}${st.humidity !== undefined ? ` · ${Math.round(st.humidity)}%` : ""}
-                  </div>
-                </div>
-              </button>`,
-            )}
-        </div>`;
+            <div class="stack">${acs.map(({ r, id }) => html`<hc-climate .hass=${hass} .entity=${id} .sensor=${r.temperature} .label=${r.name}></hc-climate>`)}</div>`
+          : nothing}`;
     },
   };
 }

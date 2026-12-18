@@ -1,4 +1,5 @@
 import "./controls.ts";
+import "./charts.ts";
 import "./cards.ts";
 import "./remote.ts";
 

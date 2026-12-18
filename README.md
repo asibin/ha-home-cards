@@ -11,6 +11,8 @@ Apple Home-style cards for a Home Assistant overview dashboard: a greeting heade
 | `custom:home-rooms` | Room tiles grouped by floor: temperature, humidity, what's on. The bulb toggles the room's lights, the tile opens the room sheet |
 | `custom:home-remote` | Apple TV Remote-style pad for an Android TV `remote` entity |
 
+The Climate sheet compares every room's last 24 hours on one shared scale (temperature or humidity, with a comfort band; drag across to look back), and each air conditioner shows the room's temperature, its target and when it ran. Room sheets get temperature and humidity tiles with a 24-hour trend.
+
 The room sheet is a bottom sheet on phones (drag down to close) and a side panel on wide screens. It has scene chips, light tiles (tap to toggle, drag sideways to set brightness, long-press for details), air conditioners, media players with volume, doors and windows, sensor groups, and any other Home Assistant cards you want to embed.
 
 ## Install
