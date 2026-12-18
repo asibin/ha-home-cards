@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { evaluateAlerts, firstAvailable, greeting, groupByFloor, roomLine, roomStatus, shortName, summarize, untilText, type States } from "../src/model.ts";
+import { evaluateAlerts, firstAvailable, greeting, groupByFloor, normalizeRoom, roomLine, roomStatus, shortName, summarize, untilText, type States } from "../src/model.ts";
 
 const st = (entity_id: string, state: string, attributes: Record<string, unknown> = {}) => ({ entity_id, state, attributes, last_changed: "", last_updated: "" });
 const states = (...xs: ReturnType<typeof st>[]): States => Object.fromEntries(xs.map((x) => [x.entity_id, x]));
@@ -116,4 +116,16 @@ test("greeting, untilText, groupByFloor", () => {
   assert.equal(untilText(new Date(125 * 60_000), now), "2 h 5 min left");
   const g = groupByFloor([{ floor: "top" }, { floor: "bottom" }, {}, { floor: "top" }], ["bottom", "top"]);
   assert.deepEqual(g.map((x) => [x.floor, x.rooms.length]), [["bottom", 1], ["top", 2], ["", 1]]);
+});
+
+test("media items with a card count like plain media players", () => {
+  const s = states(st("media_player.yasss", "playing"), st("media_player.tv", "on", { device_class: "tv" }));
+  const room = { area: "office", media: [{ entity: "media_player.yasss", card: { type: "custom:button-card" } }, "media_player.tv"] };
+  const n = normalizeRoom(room);
+  assert.deepEqual(n.media, ["media_player.yasss", "media_player.tv"]);
+  assert.deepEqual(Object.keys(n.media_cards!), ["media_player.yasss"]);
+  const r = roomStatus(s, room);
+  assert.deepEqual(r.media, ["media_player.yasss", "media_player.tv"]);
+  assert.equal(r.mediaLabel, "Playing");
+  assert.deepEqual(summarize(s, [room]).playing, ["media_player.yasss"]);
 });

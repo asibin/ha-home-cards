@@ -61,7 +61,11 @@ home_cards:
       light_group: light.living_room   # what the tile's bulb toggles (default: lights)
       scenes: [scene.lr_relax]
       climate: [climate.lr_ac]
-      media: [media_player.lr_tv, media_player.lr_sonos]
+      media:
+        - media_player.lr_tv
+        - media_player.lr_sonos
+        - entity: media_player.lr_player   # this card replaces the tile while it plays or is paused
+          card: { type: media-control, entity: media_player.lr_player }
       openings: [binary_sensor.lr_door]
       sensors: [binary_sensor.lr_motion]
       groups:

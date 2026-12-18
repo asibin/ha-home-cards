@@ -23,12 +23,31 @@ export interface RoomConfig {
   light_group?: string;
   scenes?: string[];
   climate?: string[];
-  media?: string[];
+  /** Media players. `{ entity, card }` shows that card instead of the tile while it plays or is paused. */
+  media?: (string | MediaItem)[];
+  /** Filled in by normalizeRoom from `media` items that have a card. */
+  media_cards?: Record<string, Record<string, unknown>>;
   openings?: string[];
   sensors?: string[];
   /** Titled tile groups, e.g. an appliance's sensors and scripts. */
   groups?: { title: string; entities: string[] }[];
   extras?: ExtraConfig[];
+}
+
+export interface MediaItem {
+  entity: string;
+  card?: Record<string, unknown>;
+}
+
+/** Splits `media` into plain ids plus `media_cards`, so the rest of the code sees string ids only. */
+export function normalizeRoom(room: RoomConfig): Omit<RoomConfig, "media"> & { media: string[] } {
+  const cards: Record<string, Record<string, unknown>> = { ...(room.media_cards ?? {}) };
+  const media = (room.media ?? []).map((m) => {
+    if (typeof m === "string") return m;
+    if (m.card) cards[m.entity] = m.card;
+    return m.entity;
+  });
+  return { ...room, media, media_cards: cards };
 }
 
 export type Severity = "critical" | "warning" | "info" | "active";
@@ -109,7 +128,7 @@ export function roomStatus(states: States, room: RoomConfig): RoomStatus {
   const t = firstAvailable(states, room.temperature);
   const h = firstAvailable(states, room.humidity);
   const lights = (room.lights ?? []).filter((id) => states[id]);
-  const media = (room.media ?? []).filter((id) => isMediaActive(states[id]));
+  const media = normalizeRoom(room).media.filter((id) => isMediaActive(states[id]));
   const mediaLabel = !media.length
     ? undefined
     : media.some((id) => states[id].state === "playing")

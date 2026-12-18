@@ -1,6 +1,6 @@
 import { LitElement, type PropertyValues } from "lit";
 import { getLovelace, type Hass } from "./ha.ts";
-import type { HomeConfig, RoomConfig } from "./model.ts";
+import { normalizeRoom, type HomeConfig, type RoomConfig } from "./model.ts";
 import { sheets } from "./sheet.ts";
 import { labels } from "./views.ts";
 
@@ -17,7 +17,7 @@ export function homeConfig(card: Record<string, unknown> = {}): HomeConfig {
 export function resolveRoom(hass: Hass, room: RoomConfig): RoomConfig {
   const area = hass.areas?.[room.area];
   return {
-    ...room,
+    ...normalizeRoom(room),
     name: room.name ?? area?.name ?? room.area,
     icon: room.icon ?? area?.icon ?? "mdi:texture-box",
     floor: room.floor ?? area?.floor_id ?? undefined,

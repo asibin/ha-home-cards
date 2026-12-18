@@ -1,7 +1,16 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { climateLabel } from "./controls.ts";
 import { haptic, isAvailable, type Hass } from "./ha.ts";
-import { list, roomLine, roomStatus, shortName, summarize, type RoomConfig } from "./model.ts";
+
+const CARD_STATES = new Set(["playing", "paused", "buffering"]);
+
+/** A media player's tile, or its configured card while it plays or is paused. */
+function mediaItem(hass: Hass, room: RoomConfig, id: string, label: string) {
+  const card = room.media_cards?.[id];
+  if (card && CARD_STATES.has(hass.states[id]?.state)) return html`<hc-embed .hass=${hass} .config=${card}></hc-embed>`;
+  return html`<hc-media .hass=${hass} .entity=${id} .label=${label}></hc-media>`;
+}
+import { list, normalizeRoom, roomLine, roomStatus, shortName, summarize, type RoomConfig } from "./model.ts";
 import type { SheetContent } from "./sheet.ts";
 
 /** Display names from `home_cards.names`, set by the cards. */
@@ -53,7 +62,7 @@ export function roomWatched(room: RoomConfig): string[] {
     ...(room.lights ?? []),
     ...(room.scenes ?? []),
     ...(room.climate ?? []),
-    ...(room.media ?? []),
+    ...normalizeRoom(room).media,
     ...(room.openings ?? []),
     ...(room.sensors ?? []),
     ...(room.groups ?? []).flatMap((g) => g.entities),
@@ -67,12 +76,12 @@ export function roomSheet(room: RoomConfig): SheetContent {
     icon: room.icon,
     subtitle: (hass) => roomSubtitle(hass, room),
     // Embedded HA cards need every update.
-    watched: () => (room.extras?.length ? null : roomWatched(room)),
+    watched: () => (room.extras?.length || Object.keys(room.media_cards ?? {}).length ? null : roomWatched(room)),
     render: (hass) => {
       const lights = (room.lights ?? []).filter((id) => hass.states[id]);
       const scenes = (room.scenes ?? []).filter((id) => hass.states[id]);
       const climate = (room.climate ?? []).filter((id) => hass.states[id]);
-      const media = (room.media ?? []).filter((id) => hass.states[id]);
+      const media = normalizeRoom(room).media.filter((id) => hass.states[id]);
       const openings = (room.openings ?? []).filter((id) => hass.states[id]);
       const sensors = (room.sensors ?? []).filter((id) => hass.states[id]);
       return html`
@@ -91,7 +100,7 @@ export function roomSheet(room: RoomConfig): SheetContent {
           : nothing}
         ${media.length
           ? html`${title("Media")}
-            <div class="stack">${media.map((id) => html`<hc-media .hass=${hass} .entity=${id} .label=${lbl(hass, id, room.name)}></hc-media>`)}</div>`
+            <div class="stack">${media.map((id) => mediaItem(hass, room, id, lbl(hass, id, room.name)))}</div>`
           : nothing}
         ${room.extras?.map(
           (x) => html`${x.title ? title(x.title) : nothing}
@@ -240,19 +249,20 @@ export function mediaSheet(rooms: RoomConfig[]): SheetContent {
     key: "media",
     title: "Media",
     icon: "mdi:play-circle",
-    watched: () => rooms.flatMap((r) => r.media ?? []),
+    watched: () => (rooms.some((r) => Object.keys(r.media_cards ?? {}).length) ? null : rooms.flatMap((r) => normalizeRoom(r).media)),
     render: (hass) => {
       const rank = (id: string) => (["playing", "on", "buffering"].includes(hass.states[id]?.state) ? 0 : hass.states[id]?.state === "paused" ? 1 : isAvailable(hass.states[id]) ? 2 : 3);
       return html`${rooms
-          .filter((r) => (r.media ?? []).some((id) => hass.states[id]))
-          .sort((a, b) => Math.min(...(a.media ?? []).map(rank)) - Math.min(...(b.media ?? []).map(rank)))
+          .map((r) => normalizeRoom(r))
+          .filter((r) => r.media.some((id) => hass.states[id]))
+          .sort((a, b) => Math.min(...a.media.map(rank)) - Math.min(...b.media.map(rank)))
           .map(
             (r) => html`${title(r.name ?? r.area)}
               <div class="stack">
-                ${[...(r.media ?? [])]
+                ${[...r.media]
                   .filter((id) => hass.states[id])
                   .sort((a, b) => rank(a) - rank(b))
-                  .map((id) => html`<hc-media .hass=${hass} .entity=${id} .label=${lbl(hass, id, r.name)}></hc-media>`)}
+                  .map((id) => mediaItem(hass, r, id, lbl(hass, id, r.name)))}
               </div>`,
           )}`;
     },

@@ -2,7 +2,7 @@ import { css, html, nothing, type PropertyValues } from "lit";
 import { floorName, floorOrder, HcCard } from "./base.ts";
 import { climateLabel } from "./controls.ts";
 import { entityPicture, formatTime, haptic, isAvailable, moreInfo, numeric, runAction, WEATHER_ICONS, WEATHER_TEXT, formatState, type ActionConfig } from "./ha.ts";
-import { evaluateAlerts, greeting, groupByFloor, list, roomLine, roomStatus, summarize, untilText, type Alert, type RoomConfig } from "./model.ts";
+import { evaluateAlerts, greeting, groupByFloor, list, normalizeRoom, roomLine, roomStatus, summarize, untilText, type Alert, type RoomConfig } from "./model.ts";
 import { sheets } from "./sheet.ts";
 import { shared, tokens } from "./styles.ts";
 import { cardSheet, climateSheet, entityListSheet, lightsSheet, mediaSheet, openingsSheet, roomSheet, roomWatched } from "./views.ts";
@@ -852,7 +852,7 @@ customElements.define("home-actions", HomeActions);
 
 class HomeRooms extends HcCard {
   protected watched() {
-    return this.rooms().flatMap((r) => [...list(r.temperature), ...list(r.humidity), ...(r.lights ?? []), ...(r.climate ?? []), ...(r.media ?? []), ...(r.openings ?? []), r.light_group ?? ""]);
+    return this.rooms().flatMap((r) => [...list(r.temperature), ...list(r.humidity), ...(r.lights ?? []), ...(r.climate ?? []), ...normalizeRoom(r).media, ...(r.openings ?? []), r.light_group ?? ""]);
   }
 
   private toggleLights(e: Event, r: RoomConfig) {
