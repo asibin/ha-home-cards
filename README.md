@@ -1,0 +1,100 @@
+# Home Cards
+
+Apple Home-style cards for a Home Assistant overview dashboard: a greeting header, at-a-glance status chips, alerts, quick actions and room tiles that open a room sheet. One responsive layout for phones, tablets and desktops, in light and dark mode.
+
+| Card | What it shows |
+| --- | --- |
+| `custom:home-header` | Greeting, date, who's home, weather with an hourly strip, upcoming calendar events, to-do list counts |
+| `custom:home-summary` | Climate range, lights on, open doors and windows, media, optional power. Each chip opens a sheet for the whole home |
+| `custom:home-alerts` | Water leaks, running appliances with progress and finish time, flags you can dismiss. Low batteries and offline sensors shrink to small pills |
+| `custom:home-actions` | Scene and script buttons, with an optional "tap again to run" confirmation |
+| `custom:home-rooms` | Room tiles grouped by floor: temperature, humidity, what's on. The bulb toggles the room's lights, the tile opens the room sheet |
+| `custom:home-remote` | Apple TV Remote-style pad for an Android TV `remote` entity |
+
+The room sheet is a bottom sheet on phones (drag down to close) and a side panel on wide screens. It has scene chips, light tiles (tap to toggle, drag sideways to set brightness, long-press for details), air conditioners, media players with volume, doors and windows, sensor groups, and any other Home Assistant cards you want to embed.
+
+## Install
+
+HACS → ⋮ → Custom repositories → `https://github.com/asibin/ha-home-cards`, type **Dashboard**. Install **Home Cards** and reload the browser.
+
+## Configure
+
+The cards share one dashboard-level `home_cards:` block (next to `views:` in the raw configuration editor), so every card sees the same rooms. Any card can override a key in its own config.
+
+```yaml
+home_cards:
+  weather: weather.forecast_home
+  people: [person.alex, person.sam]
+  calendars: [calendar.family]
+  todos: [todo.shopping_list]
+  power: sensor.home_power            # optional summary chip
+  floors:                              # optional order and names; defaults to the floor registry
+    - { id: ground_floor, name: Downstairs }
+    - { id: first_floor, name: Upstairs }
+  names:                               # optional display names, used everywhere
+    light.living_room_hue_play_left: Hue Play Left
+  actions:
+    - name: Good night
+      icon: mdi:weather-night
+      confirm: true
+      tap: { action: perform-action, perform_action: script.turn_on, target: { entity_id: script.good_night } }
+  alerts:
+    - { type: any_on, name: Water leak, icon: mdi:water-alert, entities: [binary_sensor.leak_kitchen] }
+    - type: state
+      entity: sensor.dishwasher_operation_state
+      state: [run, pause]
+      name: Dishwasher running
+      progress: sensor.dishwasher_program_progress   # 0-100
+      end: sensor.dishwasher_finish_time             # timestamp; or `remaining:` in minutes
+    - type: state
+      entity: input_boolean.laundry_waiting
+      name: Laundry is done
+      severity: warning                              # critical | warning | active | info
+      dismiss: { action: perform-action, perform_action: input_boolean.turn_off, target: { entity_id: input_boolean.laundry_waiting } }
+    - { type: battery, threshold: 15 }
+    - { type: offline, entities: [binary_sensor.window_kitchen, sensor.bedroom_temperature] }
+  rooms:
+    - area: living_room                # name, icon and floor come from the area registry
+      temperature: [sensor.lr_temp, sensor.backup_temp]   # first available wins
+      humidity: sensor.lr_humidity
+      lights: [light.lr_lamp, light.lr_ceiling]
+      light_group: light.living_room   # what the tile's bulb toggles (default: lights)
+      scenes: [scene.lr_relax]
+      climate: [climate.lr_ac]
+      media: [media_player.lr_tv, media_player.lr_sonos]
+      openings: [binary_sensor.lr_door]
+      sensors: [binary_sensor.lr_motion]
+      groups:
+        - { title: Power, entities: [sensor.tv_power] }
+      extras:                          # any Home Assistant cards
+        - title: Remote
+          cards:
+            - { type: custom:home-remote, entity: remote.lr_shield }
+
+views:
+  - title: Home
+    type: sections
+    max_columns: 4
+    sections:
+      - type: grid
+        column_span: 4
+        cards:
+          - type: custom:home-header
+          - type: custom:home-summary
+          - type: custom:home-alerts
+          - type: custom:home-actions
+          - type: custom:home-rooms
+```
+
+Embedded cards in `extras` are built without Home Assistant's `visibility` wrapper; use a `conditional` card to show one only sometimes.
+
+## Develop
+
+```sh
+npm ci
+npm run watch      # rebuilds dist/ha-home-cards.js
+npm test           # unit tests for the state logic
+npm run typecheck
+```
+
+`dist/` is committed because HACS installs from it; CI checks it matches the source.
