@@ -79,23 +79,28 @@ home_cards:
             - { type: custom:home-remote, entity: remote.lr_shield }
 
   plan:                              # optional: draw your floors, in centimetres
-    wall: 22                         # wall thickness
+    wall: 22                         # default wall thickness
     floors:
       - name: Downstairs
+        outline: [[-30, -30], [560, -30], [560, 830], [-30, 830]]   # outside face of the walls
         rooms:
           - area: living_room
             points: [[0, 0], [530, 0], [530, 410], [0, 410]]
           - area: kitchen
-            points: [[0, 430], [320, 430], [320, 635], [0, 635]]
-            label: [160, 530]          # optional, defaults to the middle of the room
+            material: tile               # wood (default), tile or none
+            points: [[0, 430], [320, 430], [320, 800], [0, 800]]
+            label: [160, 530]            # optional, defaults to the middle of the room
           - area: hallway
             points: [[340, 430], [530, 430], [530, 800], [340, 800]]
-            stairs: [440, 450, 520, 780]   # drawn with treads
-        outdoor:                       # terraces (hatched); kind: shaft for a closed void
-          - points: [[-90, 40], [-22, 40], [-22, 380], [-90, 380]]
-        openings:                      # a wall segment that turns orange while the sensor is on
-          - entity: binary_sensor.lr_window
-            line: [-11, 150, -11, 300]
+        outdoor:                         # terraces and loggias, drawn as decking
+          - points: [[-100, 40], [-30, 40], [-30, 380], [-100, 380]]
+        doors:                           # hinge, leaf tip when open, leaf tip when shut
+          - { hinge: [0, 120], open: [75, 120], closed: [0, 195], wall: 30, entity: binary_sensor.lr_door }
+        windows:                         # along the middle of the wall
+          - { line: [-15, 250, -15, 380], wall: 30, entity: binary_sensor.lr_window }
+        passages: [[320, 600, 340, 700]] # openings without a door
+        stairs:
+          - { rect: [440, 450, 520, 780], up: s }       # add above: true for a flight overhead
 
 views:
   - title: Home
@@ -114,7 +119,7 @@ views:
           - type: custom:home-rooms
 ```
 
-Rooms are filled on a diverging scale: neutral inside the comfort band (20–24°, 40–60%), then three steps each side (1.5° or 5% wide), blue for cold or humid and orange for hot or dry. Rooms without a sensor are dotted.
+Walls are the outline minus the rooms, so their thickness comes from your drawing. Doors and windows with an `entity` turn orange while open. Rooms are filled on a diverging scale: neutral inside the comfort band (20–24°, 40–60%), then three steps each side (1.5° or 5% wide), blue for cold or humid and orange for hot or dry. Rooms without a sensor are dotted.
 
 Embedded cards in `extras` are built without Home Assistant's `visibility` wrapper; use a `conditional` card to show one only sometimes.
 

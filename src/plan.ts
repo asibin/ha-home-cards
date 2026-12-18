@@ -2,6 +2,8 @@
 import { list, type RoomConfig } from "./model.ts";
 
 export type Point = [number, number];
+export type Rect = [number, number, number, number];
+export type Material = "wood" | "tile" | "none";
 
 export interface PlanRoom {
   area: string;
@@ -9,31 +11,63 @@ export interface PlanRoom {
   points: Point[];
   /** Where the label sits. Defaults to the middle of the room's bounding box. */
   label?: Point;
-  /** Rectangle [x0, y0, x1, y1] drawn with stair treads. */
-  stairs?: [number, number, number, number];
+  /** Floor texture under the colour. Default wood. */
+  material?: Material;
 }
 
+/** Terrace, balcony or loggia: drawn as decking, not coloured. */
 export interface PlanOutdoor {
   points: Point[];
-  /** "shaft" draws it as a closed void instead of a terrace. */
-  kind?: "outdoor" | "shaft";
 }
 
-export interface PlanOpening {
-  entity: string;
-  /** Wall segment [x1, y1, x2, y2], drawn in the middle of the wall. */
-  line: [number, number, number, number];
+/**
+ * A door leaf drawn open: `hinge` on the room side of the wall, `open` the leaf's
+ * tip when open (into the room it swings into), `closed` its tip when shut.
+ * The wall is cut between hinge and closed, `wall` deep, away from the swing.
+ */
+export interface PlanDoor {
+  hinge: Point;
+  open: Point;
+  closed: Point;
+  wall?: number;
+  /** Contact sensor: the door turns orange while it is on. */
+  entity?: string;
+}
+
+export interface PlanWindow {
+  /** Segment along the middle of the wall [x1, y1, x2, y2]. */
+  line: Rect;
+  /** Wall thickness here. Default the plan's `wall`. */
+  wall?: number;
+  entity?: string;
+}
+
+export interface PlanStairs {
+  /** Rectangle [x0, y0, x1, y1] of the flight. */
+  rect: Rect;
+  /** Direction of travel up the stairs: n, s, e or w. Default s. */
+  up?: "n" | "s" | "e" | "w";
+  /** Dashed: the flight runs overhead (e.g. above a cupboard). */
+  above?: boolean;
+  /** Draw the walking line with an arrow. Default true unless `above`. */
+  arrow?: boolean;
 }
 
 export interface PlanFloor {
   name?: string;
+  /** Outside face of the building's walls. Without it, walls are drawn around each room. */
+  outline?: Point[];
   rooms: PlanRoom[];
   outdoor?: PlanOutdoor[];
-  openings?: PlanOpening[];
+  doors?: PlanDoor[];
+  windows?: PlanWindow[];
+  /** Openings without a door [x0, y0, x1, y1], cut out of the walls. */
+  passages?: Rect[];
+  stairs?: PlanStairs[];
 }
 
 export interface PlanConfig {
-  /** Wall thickness in plan units. Default 24. */
+  /** Default wall thickness in plan units. Default 24. */
   wall?: number;
   floors: PlanFloor[];
 }
@@ -54,12 +88,13 @@ export function bbox(points: Point[]): Box {
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 
-/** Everything drawn on a floor, padded by the outer wall. */
+/** Everything drawn on a floor, plus a margin for the shadow and outer walls. */
 export function floorBox(floor: PlanFloor, wall: number): Box {
-  const pts = [...floor.rooms.flatMap((r) => r.points), ...(floor.outdoor ?? []).flatMap((o) => o.points)];
-  for (const o of floor.openings ?? []) pts.push([o.line[0], o.line[1]], [o.line[2], o.line[3]]);
+  const pts: Point[] = [...(floor.outline ?? []), ...floor.rooms.flatMap((r) => r.points), ...(floor.outdoor ?? []).flatMap((o) => o.points)];
+  for (const w of floor.windows ?? []) pts.push([w.line[0], w.line[1]], [w.line[2], w.line[3]]);
   const b = bbox(pts);
-  return { x: b.x - wall, y: b.y - wall, w: b.w + 2 * wall, h: b.h + 2 * wall };
+  const pad = floor.outline ? wall / 2 : wall;
+  return { x: b.x - pad, y: b.y - pad, w: b.w + 2 * pad, h: b.h + 2 * pad };
 }
 
 export function labelPoint(room: PlanRoom): Point {
@@ -76,15 +111,76 @@ export const isCompact = (room: PlanRoom) => {
   return b.w < COMPACT.w || b.h < COMPACT.h;
 };
 
-export const polygon = (points: Point[]) => points.map(([x, y]) => `${x},${y}`).join(" ");
+export const polygon = (points: Point[]) => points.map(([x, y]) => `${round(x)},${round(y)}`).join(" ");
+const round = (v: number) => Math.round(v * 10) / 10;
 
-/** Stair treads across the rectangle's shorter side, every `step` units. */
-export function treads(r: [number, number, number, number], step = 28): [number, number, number, number][] {
-  const [x0, y0, x1, y1] = r;
-  const out: [number, number, number, number][] = [];
-  if (y1 - y0 >= x1 - x0) for (let y = y0 + step; y < y1; y += step) out.push([x0, y, x1, y]);
-  else for (let x = x0 + step; x < x1; x += step) out.push([x, y0, x, y1]);
+const sub = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1]];
+const len = (v: Point) => Math.hypot(v[0], v[1]);
+const scale = (v: Point, k: number): Point => [v[0] * k, v[1] * k];
+const add = (a: Point, b: Point): Point => [a[0] + b[0], a[1] + b[1]];
+
+/** The wall cut-out for a door: hinge to closed tip, `wall` deep on the side away from the swing. */
+export function doorGap(d: PlanDoor, wall: number): Point[] {
+  const v = sub(d.open, d.hinge);
+  const back = scale(v, -(d.wall ?? wall) / (len(v) || 1));
+  return [d.hinge, d.closed, add(d.closed, back), add(d.hinge, back)];
+}
+
+/** Leaf and swing: line hinge -> open tip, quarter arc open tip -> closed tip. */
+export function doorPaths(d: PlanDoor): { leaf: string; arc: string } {
+  const a = sub(d.open, d.hinge);
+  const b = sub(d.closed, d.hinge);
+  const r = len(a);
+  const sweep = a[0] * b[1] - a[1] * b[0] > 0 ? 1 : 0;
+  const p = (q: Point) => `${round(q[0])},${round(q[1])}`;
+  return { leaf: `M${p(d.hinge)}L${p(d.open)}`, arc: `M${p(d.open)}A${round(r)},${round(r)} 0 0 ${sweep} ${p(d.closed)}` };
+}
+
+/** A window as a rectangle across the wall. */
+export function windowRect(w: PlanWindow, wall: number): Point[] {
+  const [x1, y1, x2, y2] = w.line;
+  const d: Point = [x2 - x1, y2 - y1];
+  const n = scale([-d[1], d[0]], (w.wall ?? wall) / 2 / (len(d) || 1));
+  return [add([x1, y1], n), add([x2, y2], n), sub([x2, y2], n), sub([x1, y1], n)];
+}
+
+/** Stair treads across the direction of travel, every `step` units. */
+export function treads(s: PlanStairs, step = 25): Rect[] {
+  const [x0, y0, x1, y1] = s.rect;
+  const out: Rect[] = [];
+  const vertical = (s.up ?? "s") === "n" || (s.up ?? "s") === "s";
+  if (vertical) for (let y = y0 + step; y < y1 - 1; y += step) out.push([x0, y, x1, y]);
+  else for (let x = x0 + step; x < x1 - 1; x += step) out.push([x, y0, x, y1]);
   return out;
+}
+
+/** Walking line through the middle of the flight, bottom to top. */
+export function walkLine(s: PlanStairs): Rect {
+  const [x0, y0, x1, y1] = s.rect;
+  const cx = (x0 + x1) / 2;
+  const cy = (y0 + y1) / 2;
+  switch (s.up ?? "s") {
+    case "n":
+      return [cx, y1, cx, y0];
+    case "e":
+      return [x0, cy, x1, cy];
+    case "w":
+      return [x1, cy, x0, cy];
+    default:
+      return [cx, y0, cx, y1];
+  }
+}
+
+export const rectPoints = ([x0, y0, x1, y1]: Rect): Point[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+
+/** Polygon area in square plan units (shoelace). */
+export function area(points: Point[]): number {
+  let a = 0;
+  points.forEach(([x, y], i) => {
+    const [x2, y2] = points[(i + 1) % points.length];
+    a += x * y2 - x2 * y;
+  });
+  return Math.abs(a) / 2;
 }
 
 // ------------------------------------------------------------ diverging classes
@@ -127,7 +223,7 @@ export function planWatched(plan: PlanConfig | undefined, rooms: RoomConfig[]): 
   if (!plan) return [];
   const areas = new Set(plan.floors.flatMap((f) => f.rooms.map((r) => r.area)));
   return [
-    ...plan.floors.flatMap((f) => (f.openings ?? []).map((o) => o.entity)),
+    ...plan.floors.flatMap((f) => [...(f.doors ?? []), ...(f.windows ?? [])].map((o) => o.entity).filter((e): e is string => !!e)),
     ...rooms.filter((r) => areas.has(r.area)).flatMap((r) => [...list(r.temperature), ...list(r.humidity), ...(r.lights ?? []), ...(r.climate ?? []), ...(r.openings ?? [])]),
   ];
 }

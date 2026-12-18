@@ -11,10 +11,16 @@ import {
   classify,
   floorBox,
   isCompact,
+  bbox,
   labelPoint,
   planWatched,
   polygon,
   treads,
+  doorGap,
+  doorPaths,
+  rectPoints,
+  walkLine,
+  windowRect,
   type PlanConfig,
   type PlanFloor,
   type PlanRoom,
@@ -52,6 +58,7 @@ class HcFloorplan extends LitElement {
     _measure: { state: true },
     _data: { state: true },
     _at: { state: true },
+    _ppu: { state: true },
   };
   declare hass: Hass;
   declare plan: PlanConfig;
@@ -60,6 +67,9 @@ class HcFloorplan extends LitElement {
   declare _measure: Measure;
   declare _data?: { measure: Measure; series: Record<string, (number | null)[]>; start: number; end: number };
   declare _at: number;
+  /** Screen pixels per plan unit, measured, so labels only show what fits. */
+  declare _ppu?: number;
+  private ro?: ResizeObserver;
   private loading?: Measure;
   private off?: () => void;
 
@@ -78,6 +88,21 @@ class HcFloorplan extends LitElement {
   disconnectedCallback() {
     super.disconnectedCallback();
     this.off?.();
+    this.ro?.disconnect();
+    this.ro = undefined;
+  }
+
+  protected updated() {
+    const el = this.renderRoot.querySelector(".floors");
+    if (!el || this.ro) return;
+    this.ro = new ResizeObserver(() => {
+      const wall = this.plan.wall ?? 24;
+      const units = this.plan.floors.reduce((a, f) => a + floorBox(f, wall).w, 0);
+      const px = el.clientWidth - 14 * (this.plan.floors.length - 1);
+      const ppu = px / units;
+      if (!this._ppu || Math.abs(ppu - this._ppu) > 0.005) this._ppu = ppu;
+    });
+    this.ro.observe(el);
   }
 
   private byArea(): Map<string, RoomConfig> {
@@ -146,28 +171,54 @@ class HcFloorplan extends LitElement {
     const wall = this.plan.wall ?? 24;
     const b = floorBox(f, wall);
     const live = this._at === NOW;
+    const on = (id?: string) => live && !!id && this.hass.states[id]?.state === "on";
     const cells = f.rooms.map((p) => {
       const r = rooms.get(p.area);
       const v = this.value(r);
       const fill = v !== null ? classColor(classify(v, this._measure), this._measure) : `url(#nodata-${i})`;
       return { p, r, v, fill };
     });
-    const opens = (f.openings ?? []).map((o) => ({ o, open: live && this.hass.states[o.entity]?.state === "on" }));
+    const gaps = (f.doors ?? []).map((d) => doorGap(d, wall));
+    const outline = f.outline;
     return html`<figure class="floor" style="flex:${b.w} 1 0">
-      ${f.name ? html`<figcaption>${f.name}</figcaption>` : nothing}
+      <figcaption>
+        <span class="fname">${f.name ?? ""}</span>
+        <span class="scale-l">1 m</span>
+        <i class="ruler" style="width:${(100 / b.w) * 100}%" title="Scale: 1 metre"></i>
+      </figcaption>
       <div class="box" style="aspect-ratio:${b.w} / ${b.h}">
         <svg viewBox="${b.x} ${b.y} ${b.w} ${b.h}" aria-hidden="true">
           <defs>
-            <pattern id="hatch-${i}" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <line x1="0" y1="0" x2="0" y2="16" class="hatch"></line>
+            <pattern id="wood-${i}" width="120" height="30" patternUnits="userSpaceOnUse">
+              <path class="grain" d="M0,0H120M0,15H120M0,0V15M60,15V30"></path>
+            </pattern>
+            <pattern id="tile-${i}" width="40" height="40" patternUnits="userSpaceOnUse">
+              <path class="grain" d="M0,0H40M0,0V40"></path>
+            </pattern>
+            <pattern id="deck-${i}" width="12" height="12" patternUnits="userSpaceOnUse">
+              <rect width="12" height="12" class="deck-bg"></rect>
+              <path class="grain" d="M0,0H12"></path>
             </pattern>
             <pattern id="nodata-${i}" width="22" height="22" patternUnits="userSpaceOnUse">
               <rect width="22" height="22" class="nodata-bg"></rect>
               <circle cx="11" cy="11" r="2.2" class="nodata-dot"></circle>
             </pattern>
+            ${outline
+              ? svg`<mask id="walls-${i}" maskUnits="userSpaceOnUse" x=${b.x} y=${b.y} width=${b.w} height=${b.h}>
+                  <rect x=${b.x} y=${b.y} width=${b.w} height=${b.h} fill="white"></rect>
+                  ${[...f.rooms.map((p) => p.points), ...(f.outdoor ?? []).map((o) => o.points), ...gaps, ...(f.passages ?? []).map(rectPoints)].map(
+                    (pts) => svg`<polygon points=${polygon(pts)} fill="black"></polygon>`,
+                  )}
+                </mask>`
+              : nothing}
+            <marker id="arrow-${i}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M1,1L9,5L1,9" class="arrowhead"></path>
+            </marker>
           </defs>
-          ${(f.outdoor ?? []).map((o) => svg`<polygon class=${o.kind === "shaft" ? "shaft" : "outdoor"} points=${polygon(o.points)} style="fill:url(#hatch-${i})"></polygon>`)}
-          <g class="walls">${f.rooms.map((p) => svg`<polygon points=${polygon(p.points)} style="stroke-width:${wall * 2}px"></polygon>`)}</g>
+          ${outline
+            ? svg`<polygon class="base" points=${polygon(outline)}></polygon>`
+            : svg`<g class="walls-stroke">${f.rooms.map((p) => svg`<polygon points=${polygon(p.points)} style="stroke-width:${wall * 2}px"></polygon>`)}</g>`}
+          ${(f.outdoor ?? []).map((o) => svg`<polygon class="outdoor" points=${polygon(o.points)} style="fill:url(#deck-${i})"></polygon>`)}
           ${cells.map(
             (c) => svg`<polygon
               class="room"
@@ -176,17 +227,41 @@ class HcFloorplan extends LitElement {
               @click=${() => c.r && (haptic("selection"), this.open(c.r))}
             ></polygon>`,
           )}
-          ${f.rooms.filter((p) => p.stairs).flatMap((p) => treads(p.stairs!).map(([x1, y1, x2, y2]) => svg`<line class="tread" x1=${x1} y1=${y1} x2=${x2} y2=${y2}></line>`))}
-          ${opens.map(
-            ({ o, open }) => svg`<line class="opening ${open ? "open" : ""}" x1=${o.line[0]} y1=${o.line[1]} x2=${o.line[2]} y2=${o.line[3]} style="stroke-width:${open ? wall * 0.9 : wall * 0.35}px"></line>`,
-          )}
+          ${f.rooms
+            .filter((p) => p.material !== "none")
+            .map((p) => svg`<polygon class="material" points=${polygon(p.points)} style="fill:url(#${p.material ?? "wood"}-${i})"></polygon>`)}
+          ${(f.stairs ?? []).map((st) => {
+            const [x0, y0, x1, y1] = st.rect;
+            const walk = walkLine(st);
+            return svg`<g class="stairs ${st.above ? "above" : ""}">
+              <rect x=${x0} y=${y0} width=${x1 - x0} height=${y1 - y0}></rect>
+              ${treads(st).map(([a, b2, c, d]) => svg`<line x1=${a} y1=${b2} x2=${c} y2=${d}></line>`)}
+              ${(st.arrow ?? !st.above) ? svg`<line class="walk" x1=${walk[0]} y1=${walk[1]} x2=${walk[2]} y2=${walk[3]} marker-end="url(#arrow-${i})"></line>` : nothing}
+            </g>`;
+          })}
+          ${outline ? svg`<polygon class="wall" points=${polygon(outline)} mask="url(#walls-${i})"></polygon>` : nothing}
+          ${(f.windows ?? []).map((w) => {
+            const [x1, y1, x2, y2] = w.line;
+            return svg`<g class="window ${on(w.entity) ? "open" : ""}">
+              <polygon points=${polygon(windowRect(w, wall))}></polygon>
+              <line x1=${x1} y1=${y1} x2=${x2} y2=${y2}></line>
+            </g>`;
+          })}
+          ${(f.doors ?? []).map((d, k) => {
+            const { leaf, arc } = doorPaths(d);
+            return svg`<g class="door ${on(d.entity) ? "open" : ""}">
+              <polygon class="sill" points=${polygon(gaps[k])}></polygon>
+              <path class="arc" d=${arc}></path>
+              <path class="leaf" d=${leaf}></path>
+            </g>`;
+          })}
         </svg>
-        ${cells.map((c) => this.label(c.p, c.r, c.v, b))}
+        ${cells.map((c) => this.label(c.p, c.r, c.v, b, c.v !== null ? c.fill : "var(--plan-empty)"))}
       </div>
     </figure>`;
   }
 
-  private label(p: PlanRoom, r: RoomConfig | undefined, v: number | null, b: { x: number; y: number; w: number; h: number }) {
+  private label(p: PlanRoom, r: RoomConfig | undefined, v: number | null, b: { x: number; y: number; w: number; h: number }, fill: string) {
     if (!r) return nothing;
     const [x, y] = labelPoint(p);
     const live = this._at === NOW;
@@ -199,11 +274,20 @@ class HcFloorplan extends LitElement {
       icons.push([icon, color, `AC ${mode.replace("_", " ")}`]);
     }
     if (st?.open.length) icons.push(["mdi:window-open-variant", "var(--hc-orange)", `${st.open.length} open`]);
-    const compact = isCompact(p);
     const value = fmt(v, this._measure);
-    if (!value && !icons.length && compact) return nothing;
-    return html`<div class="label ${compact ? "compact" : ""}" style="left:${((x - b.x) / b.w) * 100}%;top:${((y - b.y) / b.h) * 100}%">
-      ${compact ? nothing : html`<span class="name">${r.name}</span>`}
+    // Fit to the room as drawn: estimated text widths at the label font sizes.
+    const box = bbox(p.points);
+    const ppu = this._ppu ?? 1;
+    const w = box.w * ppu - 8;
+    const h = box.h * ppu;
+    const small = value.length * 8.6 > w;
+    const valueW = value.length * (small ? 6.9 : 8.6);
+    while (icons.length && valueW + icons.length * 16 > w) icons.pop();
+    const name = r.name ?? "";
+    const showName = !isCompact(p) && name.length * 6.4 + 4 <= w && h >= (value ? 46 : 22);
+    if (!value && !icons.length && !showName) return nothing;
+    return html`<div class="label ${small ? "compact" : ""}" style="left:${((x - b.x) / b.w) * 100}%;top:${((y - b.y) / b.h) * 100}%;--halo:${fill}">
+      ${showName ? html`<span class="name">${name}</span>` : nothing}
       <span class="line">
         ${value ? html`<span class="value">${value}</span>` : nothing}
         ${icons.map(([icon, color, t]) => html`<ha-icon .icon=${icon} style="color:${color}" title=${t}></ha-icon>`)}
@@ -297,7 +381,12 @@ class HcFloorplan extends LitElement {
         --plan-warm-1: #fdd6a6;
         --plan-warm-2: #fbb86a;
         --plan-warm-3: #f39a3a;
-        --plan-wall: #48484a;
+        --plan-wall: #2c2c2e;
+        --plan-line: rgba(60, 60, 67, 0.55);
+        --plan-grain: rgba(60, 60, 67, 0.09);
+        --plan-glass: #e8f1fb;
+        --plan-sill: #e5e5ea;
+        --plan-deck: #efebe4;
         --plan-empty: #f2f2f7;
       }
       :host([dark]) {
@@ -308,7 +397,12 @@ class HcFloorplan extends LitElement {
         --plan-warm-1: #5a4024;
         --plan-warm-2: #7c521c;
         --plan-warm-3: #9e6414;
-        --plan-wall: #8e8e93;
+        --plan-wall: #d1d1d6;
+        --plan-line: rgba(235, 235, 245, 0.55);
+        --plan-grain: rgba(235, 235, 245, 0.07);
+        --plan-glass: #3a4a5c;
+        --plan-sill: #48484a;
+        --plan-deck: #34322e;
         --plan-empty: #1c1c1e;
       }
       .bar {
@@ -333,10 +427,27 @@ class HcFloorplan extends LitElement {
         min-width: 0;
       }
       figcaption {
+        display: flex;
+        align-items: center;
         font-size: 13px;
         font-weight: 600;
         color: var(--hc-text-2);
-        margin-bottom: 6px;
+        margin-bottom: 8px;
+      }
+      .fname {
+        flex: 1;
+      }
+      .scale-l {
+        font-size: 10px;
+        font-weight: 500;
+        margin-right: 5px;
+      }
+      .ruler {
+        flex: none;
+        height: 5px;
+        margin-bottom: 4px;
+        border: 1.5px solid var(--hc-text-3);
+        border-top: 0;
       }
       .box {
         position: relative;
@@ -349,10 +460,19 @@ class HcFloorplan extends LitElement {
         height: 100%;
         overflow: visible;
       }
-      .walls polygon {
+      .walls-stroke polygon {
         fill: var(--plan-wall);
         stroke: var(--plan-wall);
         stroke-linejoin: miter;
+      }
+      .base {
+        fill: var(--plan-mid);
+        filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.16));
+      }
+      .wall {
+        fill: var(--plan-wall);
+        filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.28));
+        pointer-events: none;
       }
       .room {
         cursor: pointer;
@@ -364,18 +484,21 @@ class HcFloorplan extends LitElement {
       .room:hover {
         stroke: var(--hc-text);
       }
-      .outdoor,
-      .shaft {
+      .material {
+        pointer-events: none;
+      }
+      .grain {
+        fill: none;
+        stroke: var(--plan-grain);
+        stroke-width: 1.4;
+      }
+      .outdoor {
         stroke: var(--plan-wall);
-        stroke-width: 1px;
+        stroke-width: 1.5px;
         vector-effect: non-scaling-stroke;
       }
-      .shaft {
-        stroke-width: 2px;
-      }
-      .hatch {
-        stroke: var(--hc-text-3);
-        stroke-width: 2px;
+      .deck-bg {
+        fill: var(--plan-deck);
       }
       .nodata-bg {
         fill: var(--plan-empty);
@@ -383,19 +506,73 @@ class HcFloorplan extends LitElement {
       .nodata-dot {
         fill: var(--hc-text-3);
       }
-      .tread {
-        stroke: var(--hc-text-3);
-        stroke-width: 1.5px;
+      .stairs {
+        pointer-events: none;
+      }
+      .stairs rect,
+      .stairs line {
+        fill: none;
+        stroke: var(--plan-line);
+        stroke-width: 1px;
         vector-effect: non-scaling-stroke;
+      }
+      .stairs.above rect,
+      .stairs.above line {
+        stroke-dasharray: 4 3;
+        opacity: 0.7;
+      }
+      .stairs .walk {
+        stroke-width: 1.25px;
+      }
+      .arrowhead {
+        fill: none;
+        stroke: var(--plan-line);
+        stroke-width: 1.5;
+      }
+      .window {
         pointer-events: none;
       }
-      .opening {
-        stroke: var(--plan-empty);
+      .window polygon {
+        fill: var(--plan-glass);
+        stroke: var(--plan-wall);
+        stroke-width: 1px;
+        vector-effect: non-scaling-stroke;
+      }
+      .window line {
+        stroke: var(--plan-wall);
+        stroke-width: 1px;
+        vector-effect: non-scaling-stroke;
+      }
+      .window.open polygon {
+        fill: var(--hc-orange);
+      }
+      .door {
         pointer-events: none;
       }
-      .opening.open {
-        stroke: var(--hc-orange);
+      .door .sill {
+        fill: var(--plan-sill);
+      }
+      .door .leaf {
+        fill: none;
+        stroke: var(--plan-line);
+        stroke-width: 1.5px;
         stroke-linecap: round;
+        vector-effect: non-scaling-stroke;
+      }
+      .door .arc {
+        fill: none;
+        stroke: var(--plan-line);
+        stroke-width: 0.75px;
+        opacity: 0.7;
+        vector-effect: non-scaling-stroke;
+      }
+      .door.open .sill {
+        fill: var(--hc-orange);
+      }
+      .door.open .leaf,
+      .door.open .arc {
+        stroke: var(--hc-orange);
+        opacity: 1;
       }
       .label {
         position: absolute;
@@ -407,11 +584,19 @@ class HcFloorplan extends LitElement {
         pointer-events: none;
         line-height: 1.15;
         white-space: nowrap;
+        /* Keeps text readable over stair treads and door swings. */
+        text-shadow:
+          0 0 2px var(--halo),
+          0 0 4px var(--halo),
+          0 0 6px var(--halo);
       }
       .name {
-        font-size: 11px;
+        font-size: 9.5px;
         font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
         color: var(--hc-text-2);
+        margin-bottom: 1px;
       }
       :host([dark]) .name {
         color: rgba(235, 235, 245, 0.75);
@@ -500,7 +685,7 @@ class HcFloorplan extends LitElement {
         background: radial-gradient(circle, var(--hc-text-3) 1.5px, var(--plan-empty) 1.6px) 0 0 / 6px 6px;
       }
       .sw.outdoor {
-        background: repeating-linear-gradient(45deg, var(--hc-text-3) 0 1.5px, transparent 1.5px 5px);
+        background: repeating-linear-gradient(0deg, var(--plan-grain) 0 1px, var(--plan-deck) 1px 4px);
       }
       .sw.open {
         background: var(--hc-orange);

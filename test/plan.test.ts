@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bbox, boundaries, classColor, classify, floorBox, isCompact, labelPoint, planWatched, treads, type PlanConfig } from "../src/plan.ts";
+import { area, bbox, boundaries, classColor, classify, doorGap, doorPaths, floorBox, isCompact, labelPoint, planWatched, treads, walkLine, windowRect, type PlanConfig } from "../src/plan.ts";
 
 test("classify: comfort band is neutral, three classes each side", () => {
   assert.equal(classify(22, "temperature"), 0);
@@ -40,21 +40,41 @@ test("geometry: bbox, label point, compact rooms, floor box", () => {
   assert.equal(isCompact({ area: "a", points: [[0, 0], [90, 0], [90, 200], [0, 200]] }), true);
   assert.equal(isCompact({ area: "a", points: [[0, 0], [330, 0], [330, 100], [0, 100]] }), true);
   assert.equal(isCompact({ area: "a", points: [[0, 0], [330, 0], [330, 130], [0, 130]] }), false);
-  const f = { rooms: [{ area: "a", points: l }], openings: [{ entity: "x", line: [-20, 50, -20, 100] as [number, number, number, number] }] };
+  const f = { rooms: [{ area: "a", points: l }], windows: [{ entity: "x", line: [-20, 50, -20, 100] as [number, number, number, number] }] };
   assert.deepEqual(floorBox(f, 10), { x: -30, y: -10, w: 440, h: 320 });
+  // With an outline the walls are inside it, so only half a wall of margin.
+  assert.deepEqual(floorBox({ ...f, outline: [[-30, -30], [430, -30], [430, 330], [-30, 330]] }, 10), { x: -35, y: -35, w: 470, h: 370 });
+  assert.equal(area(l), 120000);
 });
 
-test("treads run across the shorter side", () => {
-  assert.equal(treads([0, 0, 100, 280]).length, 9);
-  assert.deepEqual(treads([0, 0, 100, 60], 50), [[50, 0, 50, 60]]);
+test("stairs: treads cross the direction of travel, walking line runs bottom to top", () => {
+  assert.equal(treads({ rect: [0, 0, 100, 280] }, 28).length, 9);
+  assert.deepEqual(treads({ rect: [0, 0, 100, 60], up: "e" }, 50), [[50, 0, 50, 60]]);
+  assert.deepEqual(walkLine({ rect: [0, 0, 100, 200] }), [50, 0, 50, 200]);
+  assert.deepEqual(walkLine({ rect: [0, 0, 100, 200], up: "n" }), [50, 200, 50, 0]);
+});
+
+test("doors: wall cut away from the swing, quarter arc from open to closed", () => {
+  // Hinge on the inside face of a top wall, leaf swings down into the room.
+  const d = { hinge: [0, 0] as [number, number], open: [0, 80] as [number, number], closed: [80, 0] as [number, number], wall: 30 };
+  assert.deepEqual(doorGap(d, 20), [[0, 0], [80, 0], [80, -30], [0, -30]]);
+  assert.deepEqual(doorPaths(d), { leaf: "M0,0L0,80", arc: "M0,80A80,80 0 0 0 80,0" });
+  // Mirror image sweeps the other way.
+  assert.equal(doorPaths({ hinge: [80, 0], open: [80, 80], closed: [0, 0] }).arc, "M80,80A80,80 0 0 1 0,0");
+});
+
+test("windows span the wall thickness", () => {
+  assert.deepEqual(windowRect({ line: [10, 0, 10, 100] }, 30), [[-5, 0], [-5, 100], [25, 100], [25, 0]]);
 });
 
 test("planWatched lists sensors, lights, AC and openings of rooms on the plan", () => {
-  const plan: PlanConfig = { floors: [{ rooms: [{ area: "a", points: [] }], openings: [{ entity: "binary_sensor.w", line: [0, 0, 1, 1] }] }] };
+  const plan: PlanConfig = {
+    floors: [{ rooms: [{ area: "a", points: [] }], windows: [{ entity: "binary_sensor.w", line: [0, 0, 1, 1] }, { line: [0, 0, 1, 1] }], doors: [{ hinge: [0, 0], open: [0, 1], closed: [1, 0], entity: "binary_sensor.d" }] }],
+  };
   const rooms = [
     { area: "a", temperature: "sensor.t", lights: ["light.a"], climate: ["climate.a"] },
     { area: "b", temperature: "sensor.b" },
   ];
-  assert.deepEqual(planWatched(plan, rooms), ["binary_sensor.w", "sensor.t", "light.a", "climate.a"]);
+  assert.deepEqual(planWatched(plan, rooms), ["binary_sensor.d", "binary_sensor.w", "sensor.t", "light.a", "climate.a"]);
   assert.deepEqual(planWatched(undefined, rooms), []);
 });
