@@ -11,6 +11,7 @@ Apple Home-style cards for a Home Assistant overview dashboard: a greeting heade
 | `custom:home-rooms` | Room tiles grouped by floor: temperature, humidity, what's on. The bulb toggles the room's lights, the tile opens the room sheet |
 | `custom:home-floorplan` | Your floor plan with each room coloured by temperature or humidity, lights, running AC and open windows on top, and a slider that replays the last 24 hours. Tap a room to open it |
 | `custom:home-remote` | Apple TV Remote-style pad for an Android TV `remote` entity |
+| `custom:home-dishwasher` | A Home Connect dishwasher: a ring with the programme, countdown or progress, your few programmes, and Start now or at 00:00. An open door or Remote Start being off disables starting and says why |
 
 The Climate sheet compares every room's last 24 hours on one shared scale (temperature or humidity, with a comfort band; drag across to look back), and each air conditioner shows the room's temperature, its target and when it ran. Room sheets get temperature and humidity tiles with a 24-hour trend. With a `plan`, the Climate sheet opens with the floor plan.
 
@@ -123,6 +124,22 @@ views:
 ```
 
 Walls are the outline minus the rooms, so their thickness comes from your drawing. Doors and windows with an `entity` turn orange while open. Rooms are filled on a diverging scale: neutral inside the comfort band (20–24°, 40–60%), then three steps each side (1.5° or 5% wide), blue for cold or humid and orange for hot or dry. Rooms without a sensor are dotted.
+
+### Dishwasher
+
+```yaml
+type: custom:home-dishwasher
+prefix: dishwasher              # entity ids are sensor.<prefix>_door, select.<prefix>_selected_program, ...
+programs:                       # optional, default: every programme the dishwasher offers
+  - dishcare_dishwasher_program_eco_50
+  - program: dishcare_dishwasher_program_quick_45
+    name: Quick                 # optional, derived from the key
+    detail: 45°
+entities:                       # optional, for ids that don't follow the prefix
+  stop: button.dishwasher_stop_program
+```
+
+It starts with `home_connect.set_program_and_options` on the dishwasher's device. 00:00 sets the start delay to the next local midnight. Stop and Cancel ask for a second tap.
 
 Embedded cards in `extras` are built without Home Assistant's `visibility` wrapper; use a `conditional` card to show one only sometimes.
 
