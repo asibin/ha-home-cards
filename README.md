@@ -141,7 +141,7 @@ sync_script: script.story_time_sync
 title: Story time                     # optional
 ```
 
-Tapping a story adds it to the to-do list (title, with the track's URI as the description); tapping it again takes it off. A drag handle reorders the list. The list syncs between phones, so either parent can pick. List or cover view is a toggle, remembered per device. Search ignores accents (`snez` finds *Snežana*) and matches story numbers. The keyboard's Search key closes the keyboard; when only one story matches, it also adds that story and empties the search.
+Tapping a story adds it to the to-do list (title, with the track's URI as the description); tapping it again takes it off. A drag handle reorders the list. The list syncs between phones, so either parent can pick. List or cover view is a toggle, remembered per device. Search ignores accents (`snez` finds *Snežana*) and matches story numbers. While you type, tapping a story adds it and keeps the keyboard up with the search text selected, so you can type the next name straight away. The keyboard's Search key adds the story when only one matches (and empties the search), or closes the keyboard to show all the matches.
 
 Playing is done by two scripts and an automation, so it works the same from a button, an NFC tag or a voice assistant:
 

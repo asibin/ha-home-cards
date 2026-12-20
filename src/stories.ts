@@ -39,6 +39,7 @@ class HomeStories extends HcCard {
   private unsub?: Promise<() => void>;
   private tick?: ReturnType<typeof setInterval>;
   private syncTimer?: ReturnType<typeof setTimeout>;
+  private tapFrom?: { x: number; y: number };
   private loading = false;
 
   constructor() {
@@ -176,11 +177,62 @@ class HomeStories extends HcCard {
   private onSearchKey(e: KeyboardEvent, shown: Story[]) {
     if (e.key !== "Enter" || e.isComposing) return;
     e.preventDefault();
-    (e.target as HTMLInputElement).blur();
-    if (!this._q.trim() || shown.length !== 1) return;
+    if (!this._q.trim() || shown.length !== 1) {
+      (e.target as HTMLInputElement).blur(); // several matches: show the whole list
+      return;
+    }
     const queued = tonight(this._items, this.byId()).some((t) => t.story.id === shown[0].id);
     if (!queued) void this.toggle(shown[0]);
+    this._q = ""; // keyboard stays up for the next story
+  }
+
+  private searchInput(): HTMLInputElement | null {
+    return this.shadowRoot?.querySelector(".search input") ?? null;
+  }
+
+  private typing(): boolean {
+    const input = this.searchInput();
+    return !!input && this.shadowRoot?.activeElement === input;
+  }
+
+  /** Select the search text, so typing the next name replaces it. */
+  private selectQuery() {
+    const input = this.searchInput();
+    if (input?.value) setTimeout(() => input.setSelectionRange(0, input.value.length), 30);
+  }
+
+  /** Tapping a story: toggle it; while typing, keep the keyboard and select the query. */
+  private async pick(s: Story) {
+    const typing = this.typing();
+    await this.toggle(s);
+    if (typing) this.selectQuery();
+  }
+
+  private touchStart(e: TouchEvent) {
+    const t = e.touches[0];
+    this.tapFrom = t ? { x: t.clientX, y: t.clientY } : undefined;
+  }
+
+  /**
+   * iOS closes the keyboard when a button is tapped. While typing, a tap (not a scroll)
+   * is handled here and its click cancelled, so the search keeps focus.
+   */
+  private touchEnd(e: TouchEvent, action: () => void) {
+    const t = e.changedTouches[0];
+    if (!this.typing() || !t || !this.tapFrom) return;
+    if (Math.hypot(t.clientX - this.tapFrom.x, t.clientY - this.tapFrom.y) > 10) return;
+    e.preventDefault();
+    action();
+  }
+
+  /** Mouse: keep focus in the search while clicking a story. */
+  private keepFocus(e: MouseEvent) {
+    if (this.typing()) e.preventDefault();
+  }
+
+  private clearSearch() {
     this._q = "";
+    this.searchInput()?.focus();
   }
 
   private async removeItem(uid: string) {
@@ -400,8 +452,20 @@ class HomeStories extends HcCard {
           autocomplete="off"
           enterkeyhint="search"
           @keydown=${(e: KeyboardEvent) => this.onSearchKey(e, shown)}
+          @focus=${() => this.selectQuery()}
         />
-        ${this._q ? html`<button class="clr" @click=${() => (this._q = "")} aria-label="Clear search"><ha-icon icon="mdi:close-circle"></ha-icon></button>` : nothing}
+        ${this._q
+          ? html`<button
+              class="clr"
+              @mousedown=${(e: MouseEvent) => e.preventDefault()}
+              @touchstart=${(e: TouchEvent) => this.touchStart(e)}
+              @touchend=${(e: TouchEvent) => this.touchEnd(e, () => this.clearSearch())}
+              @click=${() => this.clearSearch()}
+              aria-label="Clear search"
+            >
+              <ha-icon icon="mdi:close-circle"></ha-icon>
+            </button>`
+          : nothing}
       </label>
       ${!shown.length ? html`<div class="loading">No story matches “${this._q}”</div>` : nothing}
       ${this._view === "tiles"
@@ -409,7 +473,13 @@ class HomeStories extends HcCard {
             ${repeat(
               shown,
               (s) => s.id,
-              (s) => html`<button class="st ${pos.has(s.id) ? "on" : ""}" @click=${() => this.toggle(s)}>
+              (s) => html`<button
+                class="st ${pos.has(s.id) ? "on" : ""}"
+                @mousedown=${(e: MouseEvent) => this.keepFocus(e)}
+                @touchstart=${(e: TouchEvent) => this.touchStart(e)}
+                @touchend=${(e: TouchEvent) => this.touchEnd(e, () => void this.pick(s))}
+                @click=${() => this.pick(s)}
+              >
                 <span class="poster">${this.img(s, 300) ? html`<img src=${this.img(s, 300)!} alt="" loading="lazy" />` : html`<span class="ph">${s.title[0]}</span>`}</span>
                 <span class="stt">${s.title}</span>
                 ${pos.has(s.id) ? html`<span class="pos big">${pos.get(s.id)}</span>` : nothing}
@@ -420,7 +490,13 @@ class HomeStories extends HcCard {
             ${repeat(
               shown,
               (s) => s.id,
-              (s) => html`<button class="row ${pos.has(s.id) ? "on" : ""}" @click=${() => this.toggle(s)}>
+              (s) => html`<button
+                class="row ${pos.has(s.id) ? "on" : ""}"
+                @mousedown=${(e: MouseEvent) => this.keepFocus(e)}
+                @touchstart=${(e: TouchEvent) => this.touchStart(e)}
+                @touchend=${(e: TouchEvent) => this.touchEnd(e, () => void this.pick(s))}
+                @click=${() => this.pick(s)}
+              >
                 <span class="num">${s.n}</span>
                 ${this.img(s, 96) ? html`<img class="thumb" src=${this.img(s, 96)!} alt="" loading="lazy" />` : nothing}
                 <span class="t">${s.title}</span>
@@ -515,6 +591,7 @@ class HomeStories extends HcCard {
       .seg button {
         width: 38px;
         height: 30px;
+        padding: 0;
         border-radius: 8px;
         display: grid;
         place-items: center;
@@ -527,6 +604,9 @@ class HomeStories extends HcCard {
       }
       .seg ha-icon {
         --mdc-icon-size: 18px;
+        display: flex;
+        width: 18px;
+        height: 18px;
       }
       .err {
         display: flex;
@@ -557,6 +637,7 @@ class HomeStories extends HcCard {
       }
       .search ha-icon {
         --mdc-icon-size: 20px;
+        display: flex;
       }
       .search input {
         flex: 1;
@@ -572,7 +653,18 @@ class HomeStories extends HcCard {
         display: none;
       }
       .clr {
+        width: 32px;
+        height: 32px;
+        margin-right: -8px;
+        display: grid;
+        place-items: center;
         color: var(--hc-text-3);
+      }
+      .clr ha-icon {
+        --mdc-icon-size: 20px;
+        display: flex;
+        width: 20px;
+        height: 20px;
       }
       /* list view */
       .list {
