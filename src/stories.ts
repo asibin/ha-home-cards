@@ -169,6 +169,20 @@ class HomeStories extends HcCard {
     this.changed();
   }
 
+  /**
+   * The keyboard's Search key closes the keyboard. With exactly one match it also adds
+   * that story (never removes it) and empties the search for the next one.
+   */
+  private onSearchKey(e: KeyboardEvent, shown: Story[]) {
+    if (e.key !== "Enter" || e.isComposing) return;
+    e.preventDefault();
+    (e.target as HTMLInputElement).blur();
+    if (!this._q.trim() || shown.length !== 1) return;
+    const queued = tonight(this._items, this.byId()).some((t) => t.story.id === shown[0].id);
+    if (!queued) void this.toggle(shown[0]);
+    this._q = "";
+  }
+
   private async removeItem(uid: string) {
     haptic("selection");
     this._items = this._items.filter((i) => i.uid !== uid);
@@ -385,6 +399,7 @@ class HomeStories extends HcCard {
           @input=${(e: Event) => (this._q = (e.target as HTMLInputElement).value)}
           autocomplete="off"
           enterkeyhint="search"
+          @keydown=${(e: KeyboardEvent) => this.onSearchKey(e, shown)}
         />
         ${this._q ? html`<button class="clr" @click=${() => (this._q = "")} aria-label="Clear search"><ha-icon icon="mdi:close-circle"></ha-icon></button>` : nothing}
       </label>
