@@ -271,6 +271,10 @@ export const sheetStyles = css`
   .extra > * {
     display: block;
   }
+  /* Without a section title, keep the usual distance from the section above. */
+  .extra.untitled {
+    margin-top: var(--hc-gap);
+  }
   .empty {
     padding: 24px 8px;
     text-align: center;

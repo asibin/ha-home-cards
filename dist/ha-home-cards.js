@@ -260,6 +260,10 @@ var At=globalThis,Mt=At.ShadowRoot&&(At.ShadyCSS===void 0||At.ShadyCSS.nativeSha
   .extra > * {
     display: block;
   }
+  /* Without a section title, keep the usual distance from the section above. */
+  .extra.untitled {
+    margin-top: var(--hc-gap);
+  }
   .empty {
     padding: 24px 8px;
     text-align: center;
@@ -1072,7 +1076,7 @@ var At=globalThis,Mt=At.ShadowRoot&&(At.ShadyCSS===void 0||At.ShadyCSS.nativeSha
         ${r.length?c`${P("Media")}
             <div class="stack">${r.map(u=>Fi(t,s,u,D(t,u,s.name)))}</div>`:h}
         ${s.extras?.map(u=>c`${u.title?P(u.title):h}
-            <div class="stack extra">${u.cards.map(d=>c`<hc-embed .hass=${t} .config=${d}></hc-embed>`)}</div>`)}
+            <div class="stack extra ${u.title?"":"untitled"}">${u.cards.map(d=>c`<hc-embed .hass=${t} .config=${d}></hc-embed>`)}</div>`)}
         ${s.groups?.map(u=>{let d=u.entities.filter(m=>t.states[m]);return d.length?c`${P(u.title)} ${ct(d.map(m=>c`<hc-entity .hass=${t} .entity=${m} .label=${D(t,m,s.name)}></hc-entity>`))}`:h})}
         ${a.length?c`${P("Doors & windows")}
             ${ct(a.map(u=>c`<hc-entity .hass=${t} .entity=${u} .label=${D(t,u,s.name)}></hc-entity>`))}`:h}
@@ -3288,4 +3292,4 @@ var At=globalThis,Mt=At.ShadowRoot&&(At.ShadyCSS===void 0||At.ShadyCSS.nativeSha
       .end ha-icon {
         --mdc-icon-size: 16px;
       }
-    `]}};customElements.define("home-stories",Qe);window.customCards=window.customCards??[];window.customCards.push({type:"home-stories",name:"Home: story time",description:"Bedtime stories from a Music Assistant album: pick tonight's in order, play, the speaker stops after the last"});var dn="0.7.7";console.info(`%c HOME-CARDS %c ${dn} `,"color:#fff;background:#0a84ff;font-weight:700;border-radius:4px 0 0 4px","color:#0a84ff;background:#1c1c1e;border-radius:0 4px 4px 0");
+    `]}};customElements.define("home-stories",Qe);window.customCards=window.customCards??[];window.customCards.push({type:"home-stories",name:"Home: story time",description:"Bedtime stories from a Music Assistant album: pick tonight's in order, play, the speaker stops after the last"});var dn="0.7.8";console.info(`%c HOME-CARDS %c ${dn} `,"color:#fff;background:#0a84ff;font-weight:700;border-radius:4px 0 0 4px","color:#0a84ff;background:#1c1c1e;border-radius:0 4px 4px 0");

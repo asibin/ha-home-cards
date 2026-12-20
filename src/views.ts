@@ -115,7 +115,7 @@ export function roomSheet(room: RoomConfig): SheetContent {
           : nothing}
         ${room.extras?.map(
           (x) => html`${x.title ? title(x.title) : nothing}
-            <div class="stack extra">${x.cards.map((c) => html`<hc-embed .hass=${hass} .config=${c}></hc-embed>`)}</div>`,
+            <div class="stack extra ${x.title ? "" : "untitled"}">${x.cards.map((c) => html`<hc-embed .hass=${hass} .config=${c}></hc-embed>`)}</div>`,
         )}
         ${room.groups?.map((g) => {
           const ids = g.entities.filter((id) => hass.states[id]);
