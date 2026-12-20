@@ -11,6 +11,7 @@ Apple Home-style cards for a Home Assistant overview dashboard: a greeting heade
 | `custom:home-rooms` | Room tiles grouped by floor: temperature, humidity, what's on. The bulb toggles the room's lights, the tile opens the room sheet |
 | `custom:home-floorplan` | Your floor plan with each room coloured by temperature or humidity, lights, running AC and open windows on top, and a slider that replays the last 24 hours. Tap a room to open it |
 | `custom:home-remote` | Apple TV Remote-style pad for an Android TV `remote` entity |
+| `custom:home-stories` | Bedtime stories from a Music Assistant album: search or browse covers, tap stories in the order the children want, Play. They play in that order and the speaker stops after the last one; the up-next list can be reordered or trimmed while they play |
 | `custom:home-dishwasher` | A Home Connect dishwasher: a ring with the programme, countdown or progress, your few programmes, and Start now or at 00:00. An open door or Remote Start being off disables starting and says why |
 
 The Climate sheet compares every room's last 24 hours on one shared scale (temperature or humidity, with a comfort band; drag across to look back), and each air conditioner shows the room's temperature, its target and when it ran. Room sheets get temperature and humidity tiles with a 24-hour trend. With a `plan`, the Climate sheet opens with the floor plan.
@@ -124,6 +125,31 @@ views:
 ```
 
 Walls are the outline minus the rooms, so their thickness comes from your drawing. Doors and windows with an `entity` turn orange while open. Rooms are filled on a diverging scale: neutral inside the comfort band (20–24°, 40–60%), then three steps each side (1.5° or 5% wide), blue for cold or humid and orange for hot or dry. Rooms without a sensor are dotted.
+
+### Story time
+
+```yaml
+type: custom:home-stories
+entity: media_player.kids_room        # a Music Assistant player
+todo: todo.story_time                 # a Local To-do list: tonight's stories, in order
+album: library://album/123           # the Music Assistant album to pick from
+volume: 0.2                           # bedtime volume, passed to the play script
+image_rewrite:                        # optional: serve artwork over https
+  "http://192.168.1.10:8095": https://music.example.com
+play_script: script.story_time_play   # optional, these are the defaults
+sync_script: script.story_time_sync
+title: Story time                     # optional
+```
+
+Tapping a story adds it to the to-do list (title, with the track's URI as the description); tapping it again takes it off. A drag handle reorders the list. The list syncs between phones, so either parent can pick. List or cover view is a toggle, remembered per device. Search ignores accents (`snez` finds *Snežana*) and matches story numbers.
+
+Playing is done by two scripts and an automation, so it works the same from a button, an NFC tag or a voice assistant:
+
+- **`script.story_time_play`** reads the list's descriptions with `todo.get_items`, turns shuffle and repeat off, sets `volume`, and calls `music_assistant.play_media` with `enqueue: replace`. Turn off Music Assistant's "Don't stop the music" for that player, or it keeps playing after the last story.
+- **`script.story_time_sync`** runs when the list changes during playback and replaces everything after the current story (`enqueue: replace_next`).
+- **An automation** on the player's `media_content_id` removes each story from the list when it starts, so the list is always what is still to come.
+
+Music Assistant's image proxy serves 80, 160, 256, 512 and 1024 px; the card asks for those sizes.
 
 ### Dishwasher
 

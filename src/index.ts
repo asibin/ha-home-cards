@@ -4,6 +4,7 @@ import "./cards.ts";
 import "./remote.ts";
 import "./floorplan.ts";
 import "./dishwasher.ts";
+import "./stories.ts";
 
 declare const __VERSION__: string;
 const VERSION = __VERSION__;
