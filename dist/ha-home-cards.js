@@ -2706,6 +2706,8 @@ var Et=globalThis,At=Et.ShadowRoot&&(Et.ShadyCSS===void 0||Et.ShadyCSS.nativeSha
         display: flex;
         flex-direction: column;
         gap: 10px;
+        /* Keep the last row clear of the iPhone's swipe-up strip. */
+        padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 28px);
       }
       .hdr {
         display: flex;
@@ -2942,7 +2944,7 @@ var Et=globalThis,At=Et.ShadowRoot&&(Et.ShadyCSS===void 0||Et.ShadyCSS.nativeSha
       /* tonight tray */
       .tray {
         position: sticky;
-        bottom: 0;
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
         z-index: 2;
         margin: 4px -4px 0;
         padding: 12px;
@@ -3237,4 +3239,4 @@ var Et=globalThis,At=Et.ShadowRoot&&(Et.ShadyCSS===void 0||Et.ShadyCSS.nativeSha
       .end ha-icon {
         --mdc-icon-size: 16px;
       }
-    `]}};customElements.define("home-stories",Ze);window.customCards=window.customCards??[];window.customCards.push({type:"home-stories",name:"Home: story time",description:"Bedtime stories from a Music Assistant album: pick tonight's in order, play, the speaker stops after the last"});var dn="0.7.1";console.info(`%c HOME-CARDS %c ${dn} `,"color:#fff;background:#0a84ff;font-weight:700;border-radius:4px 0 0 4px","color:#0a84ff;background:#1c1c1e;border-radius:0 4px 4px 0");
+    `]}};customElements.define("home-stories",Ze);window.customCards=window.customCards??[];window.customCards.push({type:"home-stories",name:"Home: story time",description:"Bedtime stories from a Music Assistant album: pick tonight's in order, play, the speaker stops after the last"});var dn="0.7.2";console.info(`%c HOME-CARDS %c ${dn} `,"color:#fff;background:#0a84ff;font-weight:700;border-radius:4px 0 0 4px","color:#0a84ff;background:#1c1c1e;border-radius:0 4px 4px 0");

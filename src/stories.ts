@@ -454,6 +454,8 @@ class HomeStories extends HcCard {
         display: flex;
         flex-direction: column;
         gap: 10px;
+        /* Keep the last row clear of the iPhone's swipe-up strip. */
+        padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 28px);
       }
       .hdr {
         display: flex;
@@ -690,7 +692,7 @@ class HomeStories extends HcCard {
       /* tonight tray */
       .tray {
         position: sticky;
-        bottom: 0;
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
         z-index: 2;
         margin: 4px -4px 0;
         padding: 12px;
