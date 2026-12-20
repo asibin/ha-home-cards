@@ -336,7 +336,7 @@ class HomeStories extends HcCard {
     const vol = Math.round((this.cfg.volume ?? 0.2) * 100);
     const room = this.hass.states[this.cfg.entity]?.attributes.friendly_name ?? "Speaker";
     return html`
-      <div class="card ${showPicker ? "" : "notray"}">
+      <div class="card ${showPicker ? "" : "notray"} ${this.cfg.full_page ? "page" : ""}">
         <div class="hdr">
           <div class="htext">
             <h2>${this.cfg.title ?? "Story time"}</h2>
@@ -807,10 +807,17 @@ class HomeStories extends HcCard {
         margin: 4px -4px 0;
         padding: 12px 12px calc(env(safe-area-inset-bottom, 0px) + 32px);
         border-radius: 20px 20px 0 0;
-        background: color-mix(in srgb, var(--hc-sheet) 96%, transparent);
-        backdrop-filter: blur(20px);
-        -webkit-backdrop-filter: blur(20px);
+        background: var(--hc-sheet);
         box-shadow: 0 -1px 0 var(--hc-sep), 0 -8px 24px rgba(0, 0, 0, 0.12);
+      }
+      /* On a page of its own, two copies of the tray pushed down fill the dashboard's bottom
+         padding at the end of the page, without making the page longer. */
+      .card.page .tray {
+        box-shadow:
+          0 -1px 0 var(--hc-sep),
+          0 -8px 24px rgba(0, 0, 0, 0.12),
+          0 80px 0 var(--hc-sheet),
+          0 160px 0 var(--hc-sheet);
         display: flex;
         flex-direction: column;
         gap: 10px;

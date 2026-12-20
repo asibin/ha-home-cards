@@ -22,6 +22,8 @@ export interface StoriesConfig {
   strip_prefix?: string;
   /** Starting view: list or tiles. The last one used on a device wins. */
   view?: "list" | "tiles";
+  /** The card is a page of its own: the tray's background reaches the bottom of the screen. */
+  full_page?: boolean;
 }
 
 export interface Story {
