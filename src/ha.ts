@@ -83,8 +83,16 @@ export function moreInfo(entityId: string) {
 }
 
 export function navigate(path: string) {
-  history.pushState(null, "", path);
-  fire(window, "location-changed", { replace: false });
+  const go = () => {
+    history.pushState(null, "", path);
+    fire(window, "location-changed", { replace: false });
+  };
+  // From inside a sheet: step back out of the sheet's history entry first, which closes it,
+  // so Back from the new page returns to the dashboard rather than to a closed sheet.
+  if (history.state?.hcSheet) {
+    window.addEventListener("popstate", () => setTimeout(go, 0), { once: true });
+    history.back();
+  } else go();
 }
 
 export function haptic(kind: "light" | "selection" | "success" | "warning" | "failure" = "light") {

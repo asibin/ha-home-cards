@@ -1,6 +1,6 @@
 {
   "name": "ha-home-cards",
-  "version": "0.7.6",
+  "version": "0.7.7",
   "private": true,
   "description": "Apple Home-style overview, room and status cards for Home Assistant",
   "type": "module",
