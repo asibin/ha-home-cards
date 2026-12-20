@@ -270,7 +270,7 @@ class HomeStories extends HcCard {
     const vol = Math.round((this.cfg.volume ?? 0.2) * 100);
     const room = this.hass.states[this.cfg.entity]?.attributes.friendly_name ?? "Speaker";
     return html`
-      <div class="card">
+      <div class="card ${showPicker ? "" : "notray"}">
         <div class="hdr">
           <div class="htext">
             <h2>${this.cfg.title ?? "Story time"}</h2>
@@ -454,7 +454,9 @@ class HomeStories extends HcCard {
         display: flex;
         flex-direction: column;
         gap: 10px;
-        /* Keep the last row clear of the iPhone's swipe-up strip. */
+      }
+      /* Without the tray, keep the last row clear of the iPhone's swipe-up strip. */
+      .card.notray {
         padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 28px);
       }
       .hdr {
@@ -692,12 +694,13 @@ class HomeStories extends HcCard {
       /* tonight tray */
       .tray {
         position: sticky;
-        bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
+        /* Reaches the bottom edge; the content stays clear of the swipe-up strip. */
+        bottom: 0;
         z-index: 2;
         margin: 4px -4px 0;
-        padding: 12px;
-        border-radius: 20px;
-        background: color-mix(in srgb, var(--hc-sheet) 88%, transparent);
+        padding: 12px 12px calc(env(safe-area-inset-bottom, 0px) + 32px);
+        border-radius: 20px 20px 0 0;
+        background: color-mix(in srgb, var(--hc-sheet) 96%, transparent);
         backdrop-filter: blur(20px);
         -webkit-backdrop-filter: blur(20px);
         box-shadow: 0 -1px 0 var(--hc-sep), 0 -8px 24px rgba(0, 0, 0, 0.12);
