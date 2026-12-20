@@ -24,6 +24,7 @@ class HomeStories extends HcCard {
     _error: { state: true },
     _drag: { state: true },
     _busy: { state: true },
+    _confirmClear: { state: true },
   };
   declare _stories?: Story[];
   declare _items: TodoItem[];
@@ -33,6 +34,8 @@ class HomeStories extends HcCard {
   declare _error?: string;
   declare _drag?: { uid: string; from: number; to: number; y0: number; h: number };
   declare _busy: boolean;
+  declare _confirmClear: boolean;
+  private confirmTimer?: ReturnType<typeof setTimeout>;
   private unsub?: Promise<() => void>;
   private tick?: ReturnType<typeof setInterval>;
   private syncTimer?: ReturnType<typeof setTimeout>;
@@ -45,6 +48,7 @@ class HomeStories extends HcCard {
     this._view = (localStorage.getItem(VIEW_KEY) as "list" | "tiles") || "list";
     this._adding = false;
     this._busy = false;
+    this._confirmClear = false;
   }
 
   private get cfg(): StoriesConfig {
@@ -73,6 +77,7 @@ class HomeStories extends HcCard {
     super.disconnectedCallback();
     clearInterval(this.tick);
     clearTimeout(this.syncTimer);
+    clearTimeout(this.confirmTimer);
     this.unsub?.then((u) => u()).catch(() => {});
     this.unsub = undefined;
   }
@@ -171,10 +176,20 @@ class HomeStories extends HcCard {
     this.changed();
   }
 
+  /** Clear sits next to Play, so it takes a second tap within 3 seconds. */
   private async clear() {
     const uids = tonight(this._items, this.byId()).map((t) => t.item.uid);
     if (!uids.length) return;
-    haptic("warning");
+    if (!this._confirmClear) {
+      haptic("warning");
+      this._confirmClear = true;
+      clearTimeout(this.confirmTimer);
+      this.confirmTimer = setTimeout(() => (this._confirmClear = false), 3000);
+      return;
+    }
+    clearTimeout(this.confirmTimer);
+    this._confirmClear = false;
+    haptic("success");
     this._items = this._items.filter((i) => !uids.includes(i.uid));
     await this.call(() => this.hass.callService("todo", "remove_item", { entity_id: this.cfg.todo, item: uids }), "clear the list");
     this.changed();
@@ -409,7 +424,7 @@ class HomeStories extends HcCard {
             <div class="a">${playing ? "Up next" : "Tonight"} · ${list.length ? `${list.length} ${list.length === 1 ? "story" : "stories"}` : "none yet"}</div>
             <div class="b">${list.length ? (playing ? "Added after the current story" : "In this order, then the speaker stops") : "Tap stories in the order they want"}</div>
           </div>
-          ${list.length && !playing ? html`<button class="clear" @click=${() => this.clear()}>Clear</button>` : nothing}
+          ${list.length && !playing ? html`<button class="clear ${this._confirmClear ? "confirm" : ""}" @click=${() => this.clear()}>${this._confirmClear ? "Clear all?" : "Clear"}</button>` : nothing}
           ${playing
             ? html`<button class="play" @click=${() => ((this._adding = false), (this._q = ""), haptic("selection"))}>Done</button>`
             : html`<button class="play" ?disabled=${!list.length || this._busy} @click=${() => this.play()}><ha-icon icon="mdi:play"></ha-icon>Play</button>`}
@@ -731,6 +746,11 @@ class HomeStories extends HcCard {
         font-size: 14px;
         font-weight: 600;
         color: var(--hc-text-2);
+        transition: background 0.15s ease, color 0.15s ease;
+      }
+      .clear.confirm {
+        background: var(--hc-red);
+        color: #fff;
       }
       .tq {
         max-height: min(30vh, 220px);
