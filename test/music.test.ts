@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addCalls, blockers, canJoin, current, floorRooms, onlyHereCalls, playCalls, removeCalls, roomsLabel, sessions, togglePick, type Session, type Speaker } from "../src/music-model.ts";
+import { addCalls, blockers, canJoin, current, floorRooms, mediaType, onlyHereCalls, playCalls, removeCalls, roomsLabel, sessions, togglePick, type Session, type Speaker } from "../src/music-model.ts";
 import type { HassEntity } from "../src/ha.ts";
 
 const sp = (entity: string, floor: string, links?: string[], wholeFloor = true): Speaker => ({ entity, name: entity.split(".")[1], floor, links, wholeFloor });
@@ -116,4 +116,14 @@ test("picking rooms drops earlier picks the new one can't group with", () => {
 test("rooms label", () => {
   assert.equal(roomsLabel(["Bathroom", "Bedroom"]), "Bathroom + Bedroom");
   assert.equal(roomsLabel(["Bathroom", "Bedroom", "Kitchen"]), "Bathroom + 2 rooms");
+});
+
+test("stations play as radio, without shuffle", () => {
+  assert.equal(mediaType("radiobrowser://radio/abc-1"), "radio");
+  assert.equal(mediaType("library://playlist/3"), "playlist");
+  assert.equal(mediaType("spotify://album/x"), "album");
+  assert.equal(mediaType("weird"), "playlist");
+  assert.deepEqual(playCalls(["media_player.bath"], "radiobrowser://radio/abc-1"), [
+    { domain: "music_assistant", service: "play_media", target: { entity_id: "media_player.bath" }, data: { media_id: "radiobrowser://radio/abc-1", media_type: "radio", enqueue: "replace" } },
+  ]);
 });

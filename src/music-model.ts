@@ -18,7 +18,7 @@ export interface SpeakerConfig {
 }
 
 export interface PlaylistConfig {
-  /** Music Assistant URI, e.g. library://playlist/12. */
+  /** Music Assistant URI, e.g. library://playlist/12, or a station: radiobrowser://radio/<id>. */
   uri: string;
   name?: string;
   image?: string;
@@ -27,7 +27,7 @@ export interface PlaylistConfig {
 export interface MusicConfig {
   /** The speakers, in the order shown. Default: every Music Assistant player. */
   speakers?: (string | SpeakerConfig)[];
-  /** Pinned playlists. */
+  /** Pinned playlists, or radio stations. */
   playlists?: (string | PlaylistConfig)[];
   /** Shuffle a playlist when starting it. Default true. */
   shuffle?: boolean;
@@ -173,15 +173,22 @@ export function onlyHereCalls(session: Session, room: string): Call[] {
   return [...out, call("music_assistant", "transfer_queue", room, { source_player: session.leader, auto_play: session.state === "playing" })];
 }
 
-/** Start a playlist on the rooms: group them under the first, then play there. */
+/** What a Music Assistant URI points at: library://radio/1 is a radio station. Default playlist. */
+export function mediaType(uri: string): string {
+  const m = /^[\w-]+:\/\/(artist|album|track|playlist|radio|podcast|audiobook|folder)\//.exec(uri);
+  return m ? m[1] : "playlist";
+}
+
+/** Start a playlist (or station) on the rooms: group them under the first, then play there. */
 export function playCalls(rooms: string[], uri: string, shuffle = true, groupedAlready: string[] = []): Call[] {
   if (!rooms.length) return [];
+  const type = mediaType(uri);
   const [leader, ...rest] = rooms;
   const out: Call[] = [];
   const join = rest.filter((r) => !groupedAlready.includes(r));
   if (join.length) out.push(call("media_player", "join", leader, { group_members: join }));
-  out.push(call("media_player", "shuffle_set", leader, { shuffle }));
-  out.push(call("music_assistant", "play_media", leader, { media_id: uri, media_type: "playlist", enqueue: "replace" }));
+  if (type !== "radio" && type !== "track") out.push(call("media_player", "shuffle_set", leader, { shuffle }));
+  out.push(call("music_assistant", "play_media", leader, { media_id: uri, media_type: type, enqueue: "replace" }));
   return out;
 }
 

@@ -8,6 +8,7 @@ import {
   canJoin,
   current,
   floorRooms,
+  mediaType,
   normalizePlaylist,
   normalizeSpeaker,
   onlyHereCalls,
@@ -399,7 +400,11 @@ class HomeMusic extends HcCard {
     const pinned = this.pinned();
     const img = (p: Playlist) => rewriteImage(p.image, this.cfg.image_rewrite, 256);
     const cover = (p: Playlist) =>
-      img(p) ? html`<img src=${img(p)!} alt="" loading="lazy" />` : html`<span class="ph">${p.name.slice(0, 2)}</span>`;
+      img(p)
+        ? html`<img src=${img(p)!} alt="" loading="lazy" />`
+        : mediaType(p.uri) === "radio"
+          ? html`<ha-icon class="ph" icon="mdi:radio"></ha-icon>`
+          : html`<span class="ph">${p.name.slice(0, 2)}</span>`;
     const q = fold(this._q);
     const rest = this._all ? this._playlists.filter((p) => !q || fold(p.name).includes(q)) : [];
     return html`
@@ -845,6 +850,12 @@ class HomeMusic extends HcCard {
         width: 100%;
         height: 100%;
         object-fit: cover;
+      }
+      ha-icon.ph {
+        --mdc-icon-size: 44px;
+      }
+      .pls.grid ha-icon.ph {
+        --mdc-icon-size: 26px;
       }
       .ph {
         font-size: 18px;

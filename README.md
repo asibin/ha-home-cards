@@ -171,6 +171,8 @@ playlists:                       # pinned; "All playlists" lists the rest
   - library://playlist/12
   - uri: library://playlist/34
     name: Morning
+  - uri: radiobrowser://radio/0000-1111   # a radio station works too (no shuffle)
+    name: Local radio
 shuffle: true                    # default
 default_room: media_player.bathroom
 floors:                          # optional: order and names (else the dashboard's, else by level)
