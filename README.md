@@ -12,6 +12,7 @@ Apple Home-style cards for a Home Assistant overview dashboard: a greeting heade
 | `custom:home-floorplan` | Your floor plan with each room coloured by temperature or humidity, lights, running AC and open windows on top, and a slider that replays the last 24 hours. Tap a room to open it |
 | `custom:home-remote` | Apple TV Remote-style pad for an Android TV `remote` entity |
 | `custom:home-stories` | Bedtime stories from a Music Assistant album: search or browse covers, tap stories in the order the children want, Play. They play in that order and the speaker stops after the last one; the up-next list can be reordered or trimmed while they play |
+| `custom:home-music` | Whole-house music with Music Assistant: rooms by floor, tap to add a room to the music or take it out, **Only here** moves the music to one room, **Whole floor** adds a floor, pinned playlists start on the rooms you picked |
 | `custom:home-dishwasher` | A Home Connect dishwasher: a ring with the programme, countdown or progress, your few programmes, and Start now or at 00:00. An open door or Remote Start being off disables starting and says why |
 
 The Climate sheet compares every room's last 24 hours on one shared scale (temperature or humidity, with a comfort band; drag across to look back), and each air conditioner shows the room's temperature, its target and when it ran. Room sheets get temperature and humidity tiles with a 24-hour trend. With a `plan`, the Climate sheet opens with the floor plan.
@@ -151,6 +152,37 @@ Playing is done by two scripts and an automation, so it works the same from a bu
 - **An automation** on the player's `media_content_id` removes each story from the list when it starts, so the list is always what is still to come.
 
 Music Assistant's image proxy serves 80, 160, 256, 512 and 1024 px; the card asks for those sizes.
+
+### Music
+
+```yaml
+type: custom:home-music
+speakers:                        # default: every Music Assistant player
+  - entity: media_player.bathroom
+    links: [sonos, airplay]
+  - entity: media_player.bedroom
+    links: [sonos]               # an older speaker that only groups over Sonos
+  - entity: media_player.kids_room
+    links: [sonos]
+    whole_floor: false           # "Whole floor" leaves it out
+  - entity: media_player.living_room
+    links: [airplay]
+playlists:                       # pinned; "All playlists" lists the rest
+  - library://playlist/12
+  - uri: library://playlist/34
+    name: Morning
+shuffle: true                    # default
+default_room: media_player.bathroom
+floors:                          # optional: order and names (else the dashboard's, else by level)
+  - { id: top_floor, name: Upstairs }
+  - { id: bottom_floor, name: Downstairs }
+image_rewrite: { "http://192.168.1.10:8095": "https://music.example" }
+```
+
+- **Something playing:** a room tile shows ✓ when it plays the music and + when it doesn't. Tap to add it (`media_player.join`) or take it out (`media_player.unjoin`; Music Assistant keeps the music going on the other rooms, the last one pauses). Each playing room has its own volume slider. **Only here** takes the others out and moves the queue to that room (`music_assistant.transfer_queue`), at the same song and position. A playlist replaces what's playing, in the same rooms.
+- **Nothing playing:** tap rooms to pick them (the picks are remembered on the device), then a playlist: the rooms are grouped under the first one picked, shuffle is set, and the playlist plays.
+- **Groups that can't form:** speakers only group when the whole group shares one of their `links`. A room that can't join is dimmed with the reason ("Can't join Bedroom"); Only here still works for it. Speakers without `links` group with any.
+- With more than one group playing, chips at the top switch between them.
 
 ### Dishwasher
 
