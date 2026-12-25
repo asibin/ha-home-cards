@@ -35,6 +35,22 @@ test("the common 'X - ' prefix comes off titles, only when all have it", () => {
   assert.equal(list[1].image, undefined);
 });
 
+test("a configured cover beats the artwork of the album, others keep theirs", () => {
+  const album = "http://192.168.1.10:8095/imageproxy/album?size=0";
+  const list = storiesFrom(
+    [1, 2, 3].map((n) => ({ title: `Story ${n}`, media_content_id: `library://track/${n}`, thumbnail: album })),
+    {
+      covers: { "library://track/1": "http://192.168.1.10:8095/imageproxy/one?size=0", "library://track/3": "" },
+      image_rewrite: { "http://192.168.1.10:8095": "https://music.example" },
+    },
+  );
+  assert.deepEqual(list.map((s) => s.image), [
+    "https://music.example/imageproxy/one?size=0",
+    "https://music.example/imageproxy/album?size=0",
+    "https://music.example/imageproxy/album?size=0",
+  ]);
+});
+
 test("image addresses are rewritten and resized", () => {
   assert.equal(rewriteImage("http://h:1/imageproxy/x?size=0", { "http://h:1": "https://m" }, 256), "https://m/imageproxy/x?size=256");
   assert.equal(rewriteImage("http://h:1/imageproxy/x?size=0", {}, 96), "http://h:1/imageproxy/x?size=160");

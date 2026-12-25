@@ -137,6 +137,8 @@ album: library://album/123           # the Music Assistant album to pick from
 volume: 0.2                           # bedtime volume, passed to the play script
 image_rewrite:                        # optional: serve artwork over https
   "http://192.168.1.10:8095": https://music.example.com
+covers:                               # optional: a cover per track, when the album's own artwork gets in the way
+  library://track/456: http://192.168.1.10:8095/imageproxy/0123abcd?size=0
 play_script: script.story_time_play   # optional, these are the defaults
 sync_script: script.story_time_sync
 title: Story time                     # optional
@@ -152,6 +154,8 @@ Playing is done by two scripts and an automation, so it works the same from a bu
 - **An automation** on the player's `media_content_id` removes each story from the list when it starts, so the list is always what is still to come.
 
 Music Assistant's image proxy serves 80, 160, 256, 512 and 1024 px; the card asks for those sizes.
+
+If every story shows the same picture, the album has artwork of its own: Music Assistant prefers it to a track's artwork, and copies one from a track when the album has none. List the right ones under `covers`. The address is `<Music Assistant>/imageproxy/<proxy_id>?size=0`, with the `proxy_id` from the track's `metadata.images` in Music Assistant's API. `image_rewrite` applies to these too.
 
 ### Music
 

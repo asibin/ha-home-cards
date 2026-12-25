@@ -17,6 +17,11 @@ export interface StoriesConfig {
   sync_script?: string;
   /** Rewrites the start of artwork addresses, e.g. {"http://192.168.1.10:8095": "https://music.example"}. */
   image_rewrite?: Record<string, string>;
+  /**
+   * Covers by track URI, used instead of the artwork Home Assistant returns. Music Assistant prefers the album's
+   * artwork to a track's own, so once the album has any, every story shows the same picture.
+   */
+  covers?: Record<string, string>;
   title?: string;
   /** Text before each track title to drop, e.g. "Bedtime Stories - ". Default: "<album artist> - " when every title has it. */
   strip_prefix?: string;
@@ -100,14 +105,14 @@ export function rewriteImage(url: string | null | undefined, rewrite: Record<str
   return out;
 }
 
-export function storiesFrom(children: BrowseChild[], cfg: Pick<StoriesConfig, "strip_prefix" | "image_rewrite">): Story[] {
+export function storiesFrom(children: BrowseChild[], cfg: Pick<StoriesConfig, "strip_prefix" | "image_rewrite" | "covers">): Story[] {
   const playable = children.filter((c) => c.can_play !== false && c.media_content_id);
   const prefix = cfg.strip_prefix ?? commonPrefix(playable.map((c) => c.title));
   return playable.map((c, i) => ({
     id: c.media_content_id,
     n: i + 1,
     title: prefix && c.title.startsWith(prefix) ? c.title.slice(prefix.length) : c.title,
-    image: rewriteImage(c.thumbnail, cfg.image_rewrite),
+    image: rewriteImage(cfg.covers?.[c.media_content_id] || c.thumbnail, cfg.image_rewrite),
   }));
 }
 
